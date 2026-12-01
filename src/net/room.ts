@@ -30,6 +30,8 @@ export interface RoomConfig {
   createdAt: number;
   /** true = สร้างห้องก่อน แล้วค่อยเลือกเกมในห้อง (game เป็นค่าเริ่มต้นเท่านั้น) */
   pick?: boolean;
+  /** ห้องจับคู่อัตโนมัติ */
+  auto?: boolean;
 }
 
 export type Action =

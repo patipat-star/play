@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Bot, Copy, Play, Share2 } from 'lucide-react';
+import { ArrowLeft, Bot, Copy, LayoutGrid, Play, Share2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useState } from 'react';
 import { GAME_META, GAMES, metaOf } from '../games';
@@ -55,7 +55,7 @@ export function RoomLobby({ c }: { c: RoomController }) {
   const previews = useMemo(() => Object.fromEntries(GAME_META.map((m) => [m.id, GAMES[m.id].create(m.id === 'go' ? { size: 9 } : undefined)])), []);
   const leave = () => {
     dropController(view.config.code);
-    nav('');
+    nav('menu');
   };
 
   const Slot = ({ p }: { p: PlayerInfo | null }) => (
@@ -85,9 +85,9 @@ export function RoomLobby({ c }: { c: RoomController }) {
 
       <div className="card mb-4 p-4">
         <div className="flex gap-2">
-          <Slot p={view.seats[0] ?? view.seats[1]} />
+          {Slot({ p: view.seats[0] ?? view.seats[1] })}
           <div className="self-center text-sm font-bold text-slate-500">VS</div>
-          <Slot p={view.seats[0] && view.seats[1] ? view.seats[1] : null} />
+          {Slot({ p: view.seats[0] && view.seats[1] ? view.seats[1] : null })}
         </div>
       </div>
 
@@ -106,7 +106,10 @@ export function RoomLobby({ c }: { c: RoomController }) {
           <div className="mt-3 flex items-center justify-center gap-2 text-sm text-slate-300">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald" />รอเพื่อนเข้าห้อง… <span className="font-mono text-amber">{fmt(leftSec)}</span>
           </div>
-          {c.isHost && <button className="btn-ghost mt-3 text-sm" onClick={() => c.send({ t: 'bot', level: 2 })}><Bot className="h-4 w-4" />ไม่รอแล้ว เล่นกับบอทแทน</button>}
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {c.isHost && <button className="btn-ghost text-sm" onClick={() => c.send({ t: 'bot', level: 2 })}><Bot className="h-4 w-4" />ไม่รอแล้ว เล่นกับบอทแทน</button>}
+            <button className="btn-ghost text-sm" onClick={leave}><LayoutGrid className="h-4 w-4" />เมนูเกมทั้งหมด</button>
+          </div>
         </div>
       )}
 
@@ -188,7 +191,7 @@ export function RoomFull({ code }: { code: string }) {
       <div className="text-5xl">🚪</div>
       <div className="text-xl font-bold">ห้อง {code} เต็มแล้ว</div>
       <p className="max-w-sm text-sm text-slate-400">ห้องนี้มีผู้เล่นครบ 2 คนแล้ว สร้างห้องใหม่แล้วชวนเพื่อนได้เลย</p>
-      <button className="btn-amber" onClick={() => { dropController(code); nav(''); }}>สร้างห้องของฉัน</button>
+      <button className="btn-amber" onClick={() => { dropController(code); nav('menu'); }}>สร้างห้องของฉัน</button>
     </div>
   );
 }

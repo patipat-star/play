@@ -36,6 +36,11 @@ export interface LobbyEntry {
   createdAt: number;
   broker: number;
   opts?: RoomConfig['opts'];
+  /** ห้องจับคู่อัตโนมัติ (เปิดลิงก์หลักแล้วเข้าห้องเลย) */
+  auto?: boolean;
+  hostUid?: string;
+  /** เวลาล่าสุดที่ host ยืนยันว่ายังอยู่ (heartbeat) */
+  ts?: number;
 }
 
 type Listener = () => void;
@@ -105,6 +110,15 @@ export class RoomController {
     this.setDoc(doc);
     this.publishDoc();
     this.publishLobby();
+    this.startBeat();
+  }
+
+  private beat: ReturnType<typeof setInterval> | null = null;
+  /** host ประกาศซ้ำทุก 15 วินาทีว่าห้องยังรออยู่ (ห้องร้างจะหมดอายุเองจากรายการ) */
+  private startBeat() {
+    this.beat ??= setInterval(() => {
+      if (this.isHost && this.view?.status === 'waiting' && this.client?.connected) this.publishLobby();
+    }, 15_000);
   }
 
   /** เข้าห้องที่มีอยู่ (ถ้าเป็น host เดิมจะกลับมาคุมห้องต่อ) */
@@ -225,6 +239,7 @@ export class RoomController {
       if (d.host.uid === this.me.uid) {
         // host กลับมาหลังรีเฟรช: รับ log ล่าสุดแล้วคุมห้องต่อ
         this.isHost = true;
+        this.startBeat();
         if (!this.doc || d.log.length >= this.doc.log.length) this.setDoc({ config: d.config, host: d.host, log: d.log });
         return;
       }
@@ -280,6 +295,9 @@ export class RoomController {
         createdAt: this.doc.config.createdAt,
         broker: this.broker,
         opts: this.doc.config.pick ? undefined : this.doc.config.opts,
+        auto: !!this.doc.config.auto,
+        hostUid: this.doc.host.uid,
+        ts: Date.now(),
       };
       this.client.publish(t, JSON.stringify(e), { retain: true, qos: 1 });
     } else this.client.publish(t, '', { retain: true, qos: 1 });
@@ -306,9 +324,10 @@ export class RoomController {
   close() {
     this.closed = true;
     if (this.resendTimer) clearInterval(this.resendTimer);
+    if (this.beat) clearInterval(this.beat);
     if (this.notFoundTimer) clearTimeout(this.notFoundTimer);
     if (this.client) {
-      if (this.isHost && this.view?.status !== 'waiting') this.client.publish(`${PREFIX}/lobby/${this.code}`, '', { retain: true });
+      if (this.isHost) this.client.publish(`${PREFIX}/lobby/${this.code}`, '', { retain: true });
       this.client.publish(this.topic(`p/${this.me.uid}`), '', { retain: true });
       this.client.end();
     }
@@ -317,11 +336,11 @@ export class RoomController {
 }
 
 // ------------------------- รายการห้องสาธารณะ -------------------------
-export function watchLobby(onChange: (rooms: LobbyEntry[]) => void, urls = BROKERS) {
+export function watchLobby(onChange: (rooms: LobbyEntry[]) => void, broker = 0, urls = BROKERS) {
   const rooms = new Map<string, LobbyEntry>();
   let client: MqttClient | null = null;
   try {
-    client = mqtt.connect(urls[0], { connectTimeout: 6000, reconnectPeriod: 4000, clientId: `bhl_${uidGen()}` });
+    client = mqtt.connect(urls[broker] ?? urls[0], { connectTimeout: 6000, reconnectPeriod: 4000, clientId: `bhl_${uidGen()}` });
     client.on('connect', () => client!.subscribe(`${PREFIX}/lobby/+`));
     client.on('message', (topic, payload) => {
       const code = topic.split('/').pop()!;
@@ -363,4 +382,66 @@ export function loadLocal(code: string): RoomDoc | null {
   } catch {
     return null;
   }
+}
+
+// ------------------------- จับคู่อัตโนมัติ -------------------------
+/** ห้องอัตโนมัติที่ยังมี host อยู่จริง (heartbeat ไม่เกิน 50 วินาที) และยังรอคนที่ 2 */
+export function isLiveAutoRoom(e: LobbyEntry, now = Date.now()) {
+  return !!e.auto && !e.game && typeof e.ts === 'number' && now - e.ts < 50_000;
+}
+
+/** เรียงห้องตามลำดับ "เก่าก่อน" แบบกำหนดได้ ทุกเครื่องได้ลำดับเดียวกัน */
+export function olderRoom(a: LobbyEntry, b: LobbyEntry) {
+  return a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+}
+
+export function pickAutoRoom(rooms: LobbyEntry[], myUid: string, skip: Set<string>, now = Date.now()) {
+  return rooms.filter((e) => isLiveAutoRoom(e, now) && e.hostUid !== myUid && !skip.has(e.code)).sort(olderRoom)[0] ?? null;
+}
+
+/** สแกนรายการห้องจาก broker ที่ต่อได้ตัวแรก */
+export function scanLobby(ms = 1500, urls = BROKERS): Promise<{ broker: number; rooms: LobbyEntry[] }> {
+  return new Promise((resolve, reject) => {
+    let i = 0;
+    const tryNext = () => {
+      if (i >= urls.length) return reject(new Error('offline'));
+      const broker = i++;
+      const rooms = new Map<string, LobbyEntry>();
+      const client = mqtt.connect(urls[broker], { connectTimeout: 5000, reconnectPeriod: 0, clientId: `bhs_${uidGen()}` });
+      let done = false;
+      const fail = setTimeout(() => {
+        if (done) return;
+        done = true;
+        client.end(true);
+        tryNext();
+      }, 6000);
+      client.on('error', () => {
+        if (done) return;
+        done = true;
+        clearTimeout(fail);
+        client.end(true);
+        tryNext();
+      });
+      client.on('connect', () => {
+        clearTimeout(fail);
+        client.subscribe(`${PREFIX}/lobby/+`);
+        setTimeout(() => {
+          done = true;
+          client.end(true);
+          resolve({ broker, rooms: [...rooms.values()] });
+        }, ms);
+      });
+      client.on('message', (topic, payload) => {
+        const code = topic.split('/').pop()!;
+        try {
+          const t = payload.toString();
+          if (t) rooms.set(code, JSON.parse(t) as LobbyEntry);
+          else rooms.delete(code);
+        } catch {
+          /* ignore */
+        }
+      });
+    };
+    tryNext();
+  });
 }

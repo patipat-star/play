@@ -190,7 +190,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
     <div className="mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col px-0 pb-24 sm:px-4 lg:pb-6">
       {/* แถบบน */}
       <header className="flex items-center gap-2 px-3 py-2 sm:px-0">
-        <button className="btn-ghost px-3 py-2" onClick={() => nav('')} aria-label="กลับหน้าหลัก">
+        <button className="btn-ghost px-3 py-2" onClick={() => nav('menu')} aria-label="กลับหน้าหลัก">
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="min-w-0 flex-1">
@@ -366,7 +366,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
             </button>
             {local && <button className="btn-ghost col-span-2" onClick={undo}>ย้อนตาสุดท้าย</button>}
             {!local && mySeat !== null && <button className="btn-emerald col-span-2" onClick={() => send({ t: 'menu', uid: c.me.uid })}>เปลี่ยนเกม (กลับไปเลือกเกมในห้อง)</button>}
-            <button className="btn-ghost col-span-2" onClick={() => nav('')}>กลับหน้าหลัก</button>
+            <button className="btn-ghost col-span-2" onClick={() => nav('menu')}>กลับหน้าหลัก</button>
           </div>
         </motion.div>
       </motion.div>

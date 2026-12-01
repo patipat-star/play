@@ -31,14 +31,14 @@ const step = (msg) => console.log('✓', msg);
   // ---------- 1) หน้าแรก desktop + มือถือ 375px ----------
   const d = await (await ctx(browser, { viewport: { width: 1280, height: 860 } })).newPage();
   watch(d, 'desktop');
-  await d.goto(BASE);
+  await d.goto(BASE + '#/menu');
   await d.getByText('เลือกเกม แล้ว').waitFor();
   await d.screenshot({ path: `${OUT}/lobby-desktop.png`, fullPage: true });
   step('lobby desktop overflow=' + (await overflow(d)));
 
   const m = await (await ctx(browser, { ...devices['iPhone SE'], viewport: { width: 375, height: 700 } })).newPage();
   watch(m, 'mobile');
-  await m.goto(BASE);
+  await m.goto(BASE + '#/menu');
   await m.getByText('เลือกเกม แล้ว').waitFor();
   await m.screenshot({ path: `${OUT}/lobby-375.png`, fullPage: true });
   const ov = await overflow(m);
@@ -74,7 +74,7 @@ const step = (msg) => console.log('✓', msg);
   // ---------- 4) ออนไลน์: สร้างห้องก่อน → เพื่อนเข้า → เลือกเกม ----------
   const A = await (await ctx(browser, { viewport: { width: 1280, height: 860 } })).newPage();
   watch(A, 'A');
-  await A.goto(BASE);
+  await A.goto(BASE + '#/menu');
   await A.getByRole('button', { name: 'สร้างห้อง แล้วส่งลิงก์ให้เพื่อน' }).click();
   await A.getByTestId('room-link').waitFor({ timeout: 15000 });
   const link = (await A.getByTestId('room-link').innerText()).replace(/^https?:\/\/[^/]+\//, BASE);
