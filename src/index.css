@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  @apply bg-ink text-slate-100 font-sans antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  background-image: radial-gradient(1200px 600px at 10% -10%, rgba(245, 158, 11, 0.08), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(16, 185, 129, 0.07), transparent 60%);
+  background-attachment: fixed;
+}
+button {
+  touch-action: manipulation;
+}
+.wood {
+  background-color: #c8955a;
+  background-image: repeating-linear-gradient(92deg, rgba(120, 72, 30, 0.18) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(88deg, rgba(255, 230, 190, 0.12) 0 1px, transparent 1px 13px),
+    radial-gradient(ellipse at 30% 20%, rgba(255, 220, 170, 0.35), transparent 60%),
+    linear-gradient(135deg, #d7a568, #b47c43);
+}
+.wood-dark {
+  background-color: #8a5a2f;
+  background-image: repeating-linear-gradient(92deg, rgba(60, 30, 10, 0.25) 0 2px, transparent 2px 9px),
+    linear-gradient(135deg, #9b6635, #74471f);
+}
+.felt {
+  background: radial-gradient(ellipse at 40% 30%, #1f7a56, #11523a);
+}
+@layer components {
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition active:scale-[.97] disabled:opacity-40 disabled:pointer-events-none;
+}
+.btn-amber {
+  @apply btn bg-amber text-slate-900 hover:brightness-110 shadow-lg shadow-amber/20;
+}
+.btn-emerald {
+  @apply btn bg-emerald text-slate-900 hover:brightness-110;
+}
+.btn-ghost {
+  @apply btn bg-white/5 hover:bg-white/10 ring-1 ring-white/10;
+}
+.card {
+  @apply rounded-2xl bg-surface/90 ring-1 ring-white/5 shadow-xl;
+}
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
