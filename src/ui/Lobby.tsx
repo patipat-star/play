@@ -54,6 +54,7 @@ export function Lobby() {
       mode: s.mode === 'online' ? 'online' : 'local',
       hostSeat: s.mode === 'bot' ? (s.side === 'random' ? 0 : s.side) : hostSeat,
       createdAt: Date.now(),
+      pick: s.mode === 'online',
     };
     if (s.mode !== 'online') {
       const doc: RoomDoc = { config, host: profile, log: [] };
@@ -104,7 +105,10 @@ export function Lobby() {
             <h1 className="text-2xl font-bold leading-snug sm:text-3xl">
               เลือกเกม แล้ว<span className="text-amber">เล่นได้เลย</span>
             </h1>
-            <p className="mt-2 text-sm text-slate-300">เล่นกับบอท, เล่น 2 คนบนจอเดียว หรือกด “ชวนเพื่อน” แล้วส่งลิงก์ให้เพื่อนกดเข้าห้องได้ทันทีจากมือถือ แท็บเล็ต หรือคอม</p>
+            <p className="mt-2 text-sm text-slate-300">สร้างห้อง ส่งลิงก์ให้เพื่อน เพื่อนกดแล้วเข้าห้องได้ทันที (ห้องละ 2 คน) แล้วค่อยเลือกเกมเล่นด้วยกัน</p>
+            <button className="btn-amber mt-4 w-full py-3.5 text-base sm:w-auto sm:px-8" onClick={() => start({ game: 'checkers', mode: 'online', ...DEFAULTS })}>
+              <Users className="h-5 w-5" />สร้างห้อง แล้วส่งลิงก์ให้เพื่อน
+            </button>
             {install && (
               <button className="btn-ghost mt-3 text-sm" onClick={install}><Download className="h-4 w-4" />ติดตั้งเป็นแอปบนหน้าจอโฮม</button>
             )}
@@ -145,7 +149,7 @@ export function Lobby() {
               <button key={r.code} onClick={() => nav(`room/${r.code}?b=${r.broker}`)} className="card flex min-w-[220px] items-center gap-3 p-3 text-left hover:ring-amber/50">
                 <span className="text-2xl">{r.hostAvatar}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{metaOf(r.game as GameId)?.name ?? r.game}{r.opts?.size ? ` ${r.opts.size}×${r.opts.size}` : ''}</span>
+                  <span className="block truncate text-sm font-semibold">{r.game ? `${metaOf(r.game as GameId)?.name ?? r.game}${r.opts?.size ? ` ${r.opts.size}×${r.opts.size}` : ''}` : 'ห้องว่าง • เลือกเกมในห้อง'}</span>
                   <span className="block truncate text-xs text-slate-400">{r.hostName} • ห้อง {r.code}</span>
                 </span>
                 <span className="rounded-lg bg-emerald px-2 py-1 text-xs font-bold text-slate-900">เข้าเล่น</span>

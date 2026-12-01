@@ -71,89 +71,90 @@ const step = (msg) => console.log('✓', msg);
   step('undo vs bot → back to start: ' + (moves > 0));
   if (!moves) errors.push('undo vs bot did not return to start');
 
-  // ---------- 4) ออนไลน์ 2 เครื่อง ----------
+  // ---------- 4) ออนไลน์: สร้างห้องก่อน → เพื่อนเข้า → เลือกเกม ----------
   const A = await (await ctx(browser, { viewport: { width: 1280, height: 860 } })).newPage();
   watch(A, 'A');
   await A.goto(BASE);
-  const ccard = A.locator('article', { hasText: 'หมากรุกสากล' });
-  await ccard.getByRole('button', { name: 'ตั้งค่าก่อนเล่น' }).click();
-  await A.getByRole('button', { name: 'เดินก่อน' }).click();
-  await A.getByRole('button', { name: '30 วิ' }).click();
-  await A.getByRole('button', { name: 'เริ่มเลย' }).click();
-  await A.getByText('ส่งลิงก์ให้เพื่อนกดเข้าห้อง').waitFor({ timeout: 15000 });
-  const link = await A.locator('.break-all').innerText();
-  await A.screenshot({ path: `${OUT}/waiting-room.png` });
-  step('room created: ' + link);
+  await A.getByRole('button', { name: 'สร้างห้อง แล้วส่งลิงก์ให้เพื่อน' }).click();
+  await A.getByTestId('room-link').waitFor({ timeout: 15000 });
+  const link = (await A.getByTestId('room-link').innerText()).replace(/^https?:\/\/[^/]+\//, BASE);
+  await A.screenshot({ path: `${OUT}/room-waiting.png` });
+  step('empty room created: ' + link);
 
-  const Bctx = await ctx(browser, { ...devices['Pixel 7'] });
-  const B = await Bctx.newPage();
+  const B = await (await ctx(browser, { ...devices['Pixel 7'] })).newPage();
   watch(B, 'B');
-  await B.goto(link.replace(/^https?:\/\/[^/]+\//, BASE));
-  await B.getByText(/รอ .* เดิน/).waitFor({ timeout: 15000 });
-  await A.getByText('ตาของคุณ').waitFor({ timeout: 15000 });
-  step('guest joined, game started on both');
+  await B.goto(link);
+  await B.getByText('2/2 เต็มแล้ว').waitFor({ timeout: 15000 });
+  await A.getByText('2/2 เต็มแล้ว').waitFor({ timeout: 15000 });
+  await B.screenshot({ path: `${OUT}/room-choosing-mobile.png`, fullPage: true });
+  step('friend joined by link → both in room (2/2)');
 
-  // race: B พยายามเดินตอนไม่ใช่ตา (ไม่มีปุ่มให้กด) / A เดิน
-  await sq(A, idx('e2')).click();
-  await sq(A, idx('e4')).click();
-  await B.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
-  step('A move synced to B');
-  await sq(B, idx('e7')).click();
-  await sq(B, idx('e5')).click();
-  await A.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
-  step('B move synced to A');
+  const C = await (await ctx(browser, { viewport: { width: 390, height: 800 } })).newPage();
+  watch(C, 'C');
+  await C.goto(link);
+  await C.getByText(/เต็มแล้ว/).first().waitFor({ timeout: 15000 });
+  if (!(await C.getByText('ห้องนี้มีผู้เล่นครบ 2 คนแล้ว').count())) errors.push('third visitor did not see room-full page');
+  step('third visitor sees "room full"');
+  await C.close();
 
-  // ขอย้อน: B ขอ → A อนุญาต
-  await B.getByRole('button', { name: 'ขอย้อน' }).click();
-  await A.getByText(/ ขอเดินย้อน$/).waitFor({ timeout: 10000 });
-  await A.getByRole('button', { name: 'ตกลง' }).click();
-  await B.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
+  await A.getByRole('button', { name: /หมากรุกสากล/ }).first().click();
+  await A.getByRole('button', { name: '30 วิ' }).click();
+  await A.getByRole('button', { name: 'เริ่มเล่นหมากรุกสากล' }).click();
+  await Promise.race([A.getByText('ตาของคุณ').waitFor({ timeout: 15000 }), B.getByText('ตาของคุณ').waitFor({ timeout: 15000 })]);
+  const aFirst = await A.getByText('ตาของคุณ').count();
+  const W = aFirst ? A : B, X = aFirst ? B : A;
+  step('game chosen in room and started on both (first mover: ' + (aFirst ? 'host' : 'friend') + ')');
+
+  await sq(W, idx('e2')).click();
+  await sq(W, idx('e4')).click();
+  await X.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
+  step('move synced');
+  await sq(X, idx('e7')).click();
+  await sq(X, idx('e5')).click();
+  await W.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
+  step('reply synced');
+
+  // ขอย้อน: X ขอ → W อนุญาต
+  await X.getByRole('button', { name: 'ขอย้อน' }).first().click();
+  await W.getByText(/ ขอเดินย้อน$/).waitFor({ timeout: 10000 });
+  await W.getByRole('button', { name: 'ตกลง' }).click();
+  await X.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
   step('undo request accepted and synced');
 
   // แชท
-  await A.getByRole('button', { name: '👋 สวัสดี' }).click();
+  await A.getByRole('button', { name: '👋 สวัสดี' }).first().click();
   await B.getByRole('button', { name: 'แชท' }).click();
   await B.locator('span.break-words:visible', { hasText: 'สวัสดี' }).first().waitFor({ timeout: 10000 });
   await B.getByRole('button', { name: 'ปิด', exact: true }).click();
   step('chat delivered');
 
-  // รีเฟรช B (auto-reconnect) แล้วเดินต่อ
-  await B.reload();
-  await B.getByText('ตาของคุณ').waitFor({ timeout: 15000 });
-  await sq(B, idx('d7')).click();
-  await sq(B, idx('d5')).click();
-  await A.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
-  step('B refreshed, reconnected and moved');
+  // รีเฟรชทั้งสองฝั่ง (auto-reconnect)
+  await X.reload();
+  await X.getByText('ตาของคุณ').waitFor({ timeout: 15000 });
+  await W.reload();
+  await W.getByText(/รอ .* เดิน/).waitFor({ timeout: 15000 });
+  await sq(X, idx('d7')).click();
+  await sq(X, idx('d5')).click();
+  await W.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
+  step('both refreshed, reconnected, game continued');
 
-  // รีเฟรช host A แล้วเกมยังเดินต่อได้
-  await A.reload();
-  await A.getByText('ตาของคุณ').waitFor({ timeout: 15000 });
-  await sq(A, idx('e4')).click();
-  await sq(A, idx('d5')).click();
-  await B.getByText('ตาของคุณ').waitFor({ timeout: 10000 });
-  step('host refreshed and continued');
-
-  // นาฬิกา: เทียบเวลาที่เหลือสองเครื่อง
-  const clockA = await A.locator('.font-mono.tabular-nums').allInnerTexts();
-  const clockB = await B.locator('.font-mono.tabular-nums').allInnerTexts();
-  step('clocks A=' + clockA.join(',') + ' B=' + clockB.join(','));
-
-  // หมดเวลา: B ไม่เดิน 30 วินาที → A ชนะ
-  await A.getByText('คุณชนะ').waitFor({ timeout: 40000 });
-  await B.getByText('คุณแพ้').waitFor({ timeout: 5000 });
+  // หมดเวลา: W ไม่เดิน 30 วินาที → X ชนะ
+  await X.getByText('คุณชนะ').waitFor({ timeout: 40000 });
+  await W.getByText('คุณแพ้').waitFor({ timeout: 5000 });
   step('timeout detected on both');
   await A.screenshot({ path: `${OUT}/online-over-desktop.png` });
-  await B.screenshot({ path: `${OUT}/online-over-mobile.png` });
 
-  // แมตช์ใหม่
-  await A.getByRole('button', { name: 'เล่นอีกรอบ' }).click();
-  await B.getByRole('button', { name: 'เล่นอีกรอบ' }).click();
-  await B.getByText('ตาของคุณ').waitFor({ timeout: 10000 }); // สลับฝ่าย B เดินก่อน
-  step('rematch started with swapped sides');
+  // เปลี่ยนเกมในห้องเดิม
+  await W.getByRole('button', { name: /เปลี่ยนเกม/ }).click();
+  await X.getByRole('button', { name: /เริ่มเล่น/ }).waitFor({ timeout: 10000 });
+  await X.getByRole('button', { name: /โอเทลโล่/ }).first().click();
+  await X.getByRole('button', { name: 'เริ่มเล่นโอเทลโล่' }).click();
+  await Promise.race([A.getByText('ตาของคุณ').waitFor({ timeout: 15000 }), B.getByText('ตาของคุณ').waitFor({ timeout: 15000 })]);
+  step('switched game to Othello in the same room');
 
   // ประวัติ
   await A.goto(BASE + '#/history');
-  await A.getByText('ชนะ').first().waitFor();
+  await A.getByText(/ชนะ|แพ้/).first().waitFor();
   step('history saved');
 
   console.log('\nERRORS:', errors.length ? '\n' + errors.join('\n') : 'none');

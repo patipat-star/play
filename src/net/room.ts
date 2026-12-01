@@ -28,6 +28,8 @@ export interface RoomConfig {
   mode: 'online' | 'local';
   hostSeat: Player;
   createdAt: number;
+  /** true = สร้างห้องก่อน แล้วค่อยเลือกเกมในห้อง (game เป็นค่าเริ่มต้นเท่านั้น) */
+  pick?: boolean;
 }
 
 export type Action =
@@ -44,7 +46,9 @@ export type Action =
   | { t: 'draw-no'; uid: string }
   | { t: 'timeout'; seat: Player }
   | { t: 'chat'; uid: string; text: string }
-  | { t: 'rematch'; uid: string };
+  | { t: 'rematch'; uid: string }
+  | { t: 'start'; uid: string; game: GameId; opts?: GameOptions; moveTime: number; allowUndo: boolean }
+  | { t: 'menu'; uid: string };
 
 export type LoggedAction = Action & { id: string; at: number };
 
@@ -65,7 +69,8 @@ export interface RoomView {
   config: RoomConfig;
   /** ผู้เล่นตามที่นั่ง: index 0 = ฝ่ายเดินก่อน */
   seats: [PlayerInfo | null, PlayerInfo | null];
-  status: 'waiting' | 'playing' | 'over';
+  /** waiting = รอคนที่ 2, choosing = ครบ 2 คน กำลังเลือกเกม */
+  status: 'waiting' | 'choosing' | 'playing' | 'over';
   initial: unknown;
   state: unknown;
   moves: unknown[];
@@ -78,7 +83,7 @@ export interface RoomView {
   round: number;
   rematch: Player[];
   /** ผลลัพธ์ของรอบที่จบไปแล้ว (สำหรับบันทึกประวัติ) */
-  finishedRounds: { round: number; seats: [PlayerInfo, PlayerInfo]; moves: unknown[]; result: GameStatus }[];
+  finishedRounds: { round: number; game: GameId; opts?: GameOptions; seats: [PlayerInfo, PlayerInfo]; moves: unknown[]; result: GameStatus }[];
   /** id ของ action ทั้งหมดใน log (ใช้ตรวจว่าคำขอถูกบันทึกแล้วหรือยัง) */
   ids: Set<string>;
   lastAt: number;
@@ -108,9 +113,9 @@ function freshGame(v: RoomView) {
 }
 
 export function reduceRoom(doc: RoomDoc): RoomView {
-  const g = GAMES[doc.config.game];
+  let g = GAMES[doc.config.game];
   const v: RoomView = {
-    config: doc.config,
+    config: { ...doc.config },
     seats: [null, null],
     status: 'waiting',
     initial: null,
@@ -137,13 +142,13 @@ export function reduceRoom(doc: RoomDoc): RoomView {
     v.result = res;
     v.pendingDraw = null;
     v.pendingUndo = null;
-    v.finishedRounds.push({ round: v.round, seats: [v.seats[0]!, v.seats[1]!], moves: v.moves.slice(), result: res });
+    v.finishedRounds.push({ round: v.round, game: v.config.game, opts: v.config.opts, seats: [v.seats[0]!, v.seats[1]!], moves: v.moves.slice(), result: res });
     v.lastAt = at;
   };
   const name = (s: Player) => v.seats[s]?.name ?? '';
   const startIfReady = (at: number) => {
     if (v.status === 'waiting' && v.seats[0] && v.seats[1]) {
-      v.status = 'playing';
+      v.status = v.config.pick ? 'choosing' : 'playing';
       v.turnStart = at;
     }
   };
@@ -272,6 +277,31 @@ export function reduceRoom(doc: RoomDoc): RoomView {
         const s = actor(a.uid);
         const who = s !== null ? v.seats[s]! : null;
         v.chat.push({ uid: a.uid, name: who?.name ?? 'ผู้ชม', text: a.text.slice(0, 140), at: a.at });
+        break;
+      }
+      case 'start': {
+        // เลือกเกมในห้อง (ตอนครบ 2 คน หรือหลังจบเกมเพื่อเปลี่ยนเกม)
+        if (v.status !== 'choosing' && v.status !== 'over') break;
+        if (actor(a.uid) === null || !(a.game in GAMES)) break;
+        const size = a.opts?.size;
+        if (size !== undefined && ![9, 13, 19].includes(size)) break;
+        if (![0, 30, 60, 180].includes(a.moveTime)) break;
+        if (v.finishedRounds.some((r) => r.round === v.round)) {
+          v.seats = [v.seats[1], v.seats[0]]; // เกมใหม่สลับฝ่ายเดินก่อน
+          v.round++;
+        }
+        v.config = { ...v.config, game: a.game, opts: a.game === 'go' ? { size: size ?? 9 } : undefined, moveTime: a.moveTime, allowUndo: !!a.allowUndo };
+        g = GAMES[a.game];
+        freshGame(v);
+        v.status = 'playing';
+        v.turnStart = a.at;
+        v.lastAt = a.at;
+        break;
+      }
+      case 'menu': {
+        if (v.status !== 'over' || actor(a.uid) === null) break;
+        v.status = 'choosing';
+        v.rematch = [];
         break;
       }
       case 'rematch': {

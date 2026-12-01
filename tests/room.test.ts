@@ -118,3 +118,39 @@ describe('ระบบห้อง (reducer)', () => {
     expect(v.moves.length).toBe(1);
   });
 });
+
+describe('ห้องแบบ "เข้าห้องก่อน แล้วค่อยเลือกเกม"', () => {
+  it('ครบ 2 คน → เลือกเกม → เริ่ม, คนที่ 3 ไม่ได้ที่นั่ง, จบแล้วเปลี่ยนเกมได้', () => {
+    const d = doc({ pick: true });
+    let v = push(d, { t: 'join', uid: 'B', name: 'บี', avatar: '🐼' });
+    expect(v.status).toBe('choosing');
+    v = push(d, { t: 'join', uid: 'C', name: 'ซี', avatar: '🐯' });
+    expect(v.seats.map((s) => s?.uid)).toEqual(['A', 'B']); // ห้องเต็มที่ 2 คน
+    // คนนอกห้องสั่งเริ่มไม่ได้
+    v = push(d, { t: 'start', uid: 'C', game: 'go', opts: { size: 13 }, moveTime: 60, allowUndo: true });
+    expect(v.status).toBe('choosing');
+    // ค่าที่ไม่ถูกต้องถูกปฏิเสธ
+    v = push(d, { t: 'start', uid: 'B', game: 'go', opts: { size: 7 as 9 }, moveTime: 60, allowUndo: true });
+    expect(v.status).toBe('choosing');
+    v = push(d, { t: 'start', uid: 'B', game: 'go', opts: { size: 13 }, moveTime: 30, allowUndo: false });
+    expect(v.status).toBe('playing');
+    expect(v.config).toMatchObject({ game: 'go', opts: { size: 13 }, moveTime: 30, allowUndo: false });
+    // กดเริ่มซ้ำพร้อมกันระหว่างเล่น ถูกเพิกเฉย
+    v = push(d, { t: 'start', uid: 'A', game: 'chess', moveTime: 60, allowUndo: true });
+    expect(v.config.game).toBe('go');
+    v = push(d, { t: 'resign', uid: 'A' });
+    expect(v.finishedRounds[0]).toMatchObject({ game: 'go', result: { winner: 1 } });
+    v = push(d, { t: 'menu', uid: 'B' });
+    expect(v.status).toBe('choosing');
+    v = push(d, { t: 'start', uid: 'A', game: 'othello', moveTime: 0, allowUndo: true });
+    expect(v.status).toBe('playing');
+    expect(v.config.game).toBe('othello');
+    expect(v.seats[0]?.uid).toBe('B'); // เกมใหม่สลับฝ่าย
+    expect(v.round).toBe(2);
+  });
+  it('ห้องที่ยังไม่มีคนที่ 2 เริ่มเกมไม่ได้', () => {
+    const d = doc({ pick: true });
+    const v = push(d, { t: 'start', uid: 'A', game: 'chess', moveTime: 60, allowUndo: true });
+    expect(v.status).toBe('waiting');
+  });
+});

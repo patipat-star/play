@@ -63,8 +63,8 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
     for (const r of view.finishedRounds) {
       saveMatch({
         id: `${view.config.code}-${view.config.createdAt}-${r.round}`,
-        game: view.config.game,
-        opts: view.config.opts,
+        game: r.game,
+        opts: r.opts,
         date: Date.now(),
         mode: local ? (vsBot ? 'bot' : 'local') : 'online',
         players: r.seats,
@@ -365,6 +365,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
               {iAsked && !local ? 'รอคู่แข่ง…' : 'เล่นอีกรอบ'}
             </button>
             {local && <button className="btn-ghost col-span-2" onClick={undo}>ย้อนตาสุดท้าย</button>}
+            {!local && mySeat !== null && <button className="btn-emerald col-span-2" onClick={() => send({ t: 'menu', uid: c.me.uid })}>เปลี่ยนเกม (กลับไปเลือกเกมในห้อง)</button>}
             <button className="btn-ghost col-span-2" onClick={() => nav('')}>กลับหน้าหลัก</button>
           </div>
         </motion.div>
@@ -373,7 +374,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
   }
 }
 
-function ChatBox({ view, me, onSend, disabled }: { view: RoomView; me: string; onSend: (t: string) => void; disabled?: boolean }) {
+export function ChatBox({ view, me, onSend, disabled }: { view: RoomView; me: string; onSend: (t: string) => void; disabled?: boolean }) {
   const [text, setText] = useState('');
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

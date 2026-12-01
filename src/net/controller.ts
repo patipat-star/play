@@ -40,7 +40,7 @@ export interface LobbyEntry {
 
 type Listener = () => void;
 
-const VALID = new Set(['join', 'move', 'undo-req', 'undo-ok', 'undo-no', 'resign', 'draw-offer', 'draw-ok', 'draw-no', 'chat', 'rematch']);
+const VALID = new Set(['start', 'menu', 'join', 'move', 'undo-req', 'undo-ok', 'undo-no', 'resign', 'draw-offer', 'draw-ok', 'draw-no', 'chat', 'rematch']);
 
 export class RoomController {
   doc: RoomDoc | null = null;
@@ -274,12 +274,12 @@ export class RoomController {
     if (this.doc.config.public && this.view.status === 'waiting') {
       const e: LobbyEntry = {
         code: this.code,
-        game: this.doc.config.game,
+        game: this.doc.config.pick ? '' : this.doc.config.game,
         hostName: this.doc.host.name,
         hostAvatar: this.doc.host.avatar,
         createdAt: this.doc.config.createdAt,
         broker: this.broker,
-        opts: this.doc.config.opts,
+        opts: this.doc.config.pick ? undefined : this.doc.config.opts,
       };
       this.client.publish(t, JSON.stringify(e), { retain: true, qos: 1 });
     } else this.client.publish(t, '', { retain: true, qos: 1 });

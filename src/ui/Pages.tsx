@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Bot, Copy, Share2 } from 'lucide-react';
-import QRCode from 'qrcode';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { GAMES, metaOf, replay } from '../games';
 import { RoomController, loadLocal } from '../net/controller';
-import { go as nav, roomLink } from '../lib/router';
+import { go as nav } from '../lib/router';
 import { getArchive, getProfile } from '../lib/store';
 import { Board } from './Board';
-import { GameView, Sheet, fmt } from './GameView';
-import { dropController, getController, registerController, useController, useNow } from './useRoom';
+import { GameView, Sheet } from './GameView';
+import { RoomFull, RoomLobby } from './RoomLobby';
+import { dropController, getController, registerController, useController } from './useRoom';
 
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>;
@@ -37,17 +37,20 @@ export function RoomPage({ code, broker }: { code: string; broker?: number }) {
         <button className="btn-ghost" onClick={() => nav('')}>ยกเลิก</button>
       </Center>
     );
+  const seated = view.seats.some((s) => s?.uid === c.me.uid);
   if (view.status === 'waiting') {
-    if (c.isHost) return <WaitingRoom c={c} />;
-    const seated = view.seats.some((s) => s?.uid === c.me.uid);
+    if (c.isHost || seated) return <RoomLobby c={c} />;
     return (
       <Center>
         <Spinner />
-        <div>{seated ? 'กำลังเริ่มเกม…' : `กำลังเข้าร่วมห้องของ ${view.seats.find(Boolean)?.name ?? ''}…`}</div>
+        <div>กำลังเข้าห้องของ {view.seats.find(Boolean)?.name ?? ''}…</div>
         <button className="btn-ghost" onClick={() => nav('')}>ยกเลิก</button>
       </Center>
     );
   }
+  // ห้องรับได้ 2 คน: คนที่ไม่มีที่นั่งเห็น "ห้องเต็ม"
+  if (!seated) return <RoomFull code={code} />;
+  if (view.status === 'choosing') return <RoomLobby c={c} />;
   return <GameView c={c} view={view} />;
 }
 
@@ -59,76 +62,6 @@ function NotFound({ code }: { code: string }) {
       <p className="max-w-sm text-sm text-slate-400">ห้องอาจถูกปิดไปแล้ว รหัสไม่ถูกต้อง หรืออินเทอร์เน็ตมีปัญหา ลองตรวจรหัสอีกครั้ง</p>
       <button className="btn-amber" onClick={() => { dropController(code); nav(''); }}>กลับหน้าหลัก</button>
     </Center>
-  );
-}
-
-function WaitingRoom({ c }: { c: RoomController }) {
-  const view = c.view!;
-  const meta = metaOf(view.config.game);
-  const link = roomLink(view.config.code, c.broker);
-  const [qr, setQr] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [extra, setExtra] = useState(0);
-  const now = useNow(500);
-  useEffect(() => {
-    QRCode.toDataURL(link, { margin: 1, width: 220, color: { dark: '#0F172A', light: '#FFFFFF' } }).then(setQr, () => setQr(''));
-  }, [link]);
-  const leftSec = Math.max(0, Math.ceil((view.config.createdAt + (view.config.waitTime + extra) * 1000 - now) / 1000));
-  const share = async () => {
-    const text = `มาเล่น${meta.name}กัน! กดลิงก์เข้าห้องได้เลย (รหัส ${view.config.code})`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'บอร์ดเกมฮับ', text, url: link });
-        return;
-      } catch {
-        /* ผู้ใช้ยกเลิก */
-      }
-    }
-    copy();
-  };
-  const copy = () => {
-    void navigator.clipboard?.writeText(link).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    });
-  };
-  return (
-    <div className="mx-auto max-w-md px-4 py-4">
-      <button className="btn-ghost mb-3 px-3" onClick={() => { dropController(view.config.code); nav(''); }}><ArrowLeft className="h-4 w-4" />ปิดห้อง</button>
-      <div className="card p-5 text-center">
-        <div className="text-sm text-slate-400">{meta.name} • ห้องออนไลน์</div>
-        <div className="mt-1 text-lg font-semibold">ส่งลิงก์ให้เพื่อนกดเข้าห้อง</div>
-        <div className="my-3 font-mono text-4xl font-bold tracking-[0.25em] text-amber">{view.config.code}</div>
-        {qr && <img src={qr} alt="QR Code เข้าห้อง" className="mx-auto h-44 w-44 rounded-xl bg-white p-2" />}
-        <div className="mt-3 break-all rounded-lg bg-black/30 px-2 py-1.5 font-mono text-[11px] text-slate-300">{link}</div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button className="btn-emerald" onClick={share}><Share2 className="h-4 w-4" />แชร์ลิงก์</button>
-          <button className="btn-ghost" onClick={copy}><Copy className="h-4 w-4" />{copied ? 'คัดลอกแล้ว ✓' : 'คัดลอก'}</button>
-        </div>
-        <div className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-300">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald" />รอเพื่อนเข้าห้อง… <span className="font-mono text-amber">{fmt(leftSec)}</span>
-        </div>
-        <div className="mt-2 text-xs text-slate-500">
-          ฝ่ายของคุณ: {meta.sides[view.config.hostSeat]} • เวลาต่อตา {view.config.moveTime ? fmt(view.config.moveTime) : 'ไม่จำกัด'} • ขอย้อน{view.config.allowUndo ? 'ได้' : 'ไม่ได้'}
-        </div>
-        <button className="btn-ghost mt-4 w-full text-sm" onClick={() => c.send({ t: 'bot', level: 2 })}><Bot className="h-4 w-4" />ไม่รอแล้ว เล่นกับบอทแทน</button>
-      </div>
-      <AnimatePresence>
-        {leftSec === 0 && (
-          <Sheet key="timeout" title="ยังไม่มีใครเข้าห้อง" onClose={() => setExtra(extra + 120)}>
-            <p className="mb-3 text-sm text-slate-300">หมดเวลารอแล้ว จะเชิญบอทมาเล่นแทน หรือรอเพื่อนต่ออีก 2 นาที?</p>
-            <div className="grid grid-cols-3 gap-2">
-              {([1, 2, 3] as const).map((l) => (
-                <button key={l} className="btn-amber flex-col text-xs" onClick={() => c.send({ t: 'bot', level: l })}>
-                  <Bot className="h-5 w-5" />บอท{['', 'ง่าย', 'กลาง', 'ยาก'][l]}
-                </button>
-              ))}
-            </div>
-            <button className="btn-ghost mt-2 w-full" onClick={() => setExtra(extra + 120)}>รอต่ออีก 2 นาที</button>
-          </Sheet>
-        )}
-      </AnimatePresence>
-    </div>
   );
 }
 
