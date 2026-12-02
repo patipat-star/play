@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Bot, Copy, LayoutGrid, Play, Share2 } from 'lucide-react';
+import { ArrowLeft, Bot, Copy, LayoutGrid, Minus, Play, Plus, Share2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useState } from 'react';
 import { GAME_META, GAMES, metaOf } from '../games';
@@ -9,6 +9,9 @@ import type { PlayerInfo } from '../net/room';
 import { go as nav, roomLink } from '../lib/router';
 import { Board } from './Board';
 import { ChatBox, Sheet, fmt } from './GameView';
+import { getLS, setLS } from '../lib/store';
+import { skipRoom } from './AutoMatch';
+import { JoinByCode } from './JoinByCode';
 import { dropController, useNow } from './useRoom';
 
 /**
@@ -24,7 +27,7 @@ export function RoomLobby({ c }: { c: RoomController }) {
   const [extra, setExtra] = useState(0);
   const [game, setGame] = useState<GameId>(view.config.game);
   const [size, setSize] = useState<9 | 13 | 19>(view.config.opts?.size ?? 9);
-  const [moveTime, setMoveTime] = useState(view.config.moveTime);
+  const [gameTime, setGameTime] = useState(() => view.config.gameTime ?? getLS<{ gameTime?: number }>('bh.prefs', {}).gameTime ?? 900);
   const [allowUndo, setAllowUndo] = useState(view.config.allowUndo);
   const now = useNow(500);
 
@@ -34,7 +37,7 @@ export function RoomLobby({ c }: { c: RoomController }) {
 
   const leftSec = Math.max(0, Math.ceil((view.config.createdAt + (view.config.waitTime + extra) * 1000 - now) / 1000));
   const share = async () => {
-    const text = `มาเล่นบอร์ดเกมกัน! กดลิงก์เข้าห้องได้เลย (รหัส ${view.config.code})`;
+    const text = `มาเล่นบอร์ดเกมกัน! กดลิงก์เข้าห้องได้เลย ถ้ากดไม่ได้ให้เปิด ${location.host}${location.pathname} แล้วพิมพ์เลขห้อง ${view.config.code}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'บอร์ดเกมฮับ', text, url: link });
@@ -51,7 +54,10 @@ export function RoomLobby({ c }: { c: RoomController }) {
       setTimeout(() => setCopied(false), 1800);
     });
   };
-  const start = () => c.send({ t: 'start', uid: c.me.uid, game, opts: game === 'go' ? { size } : undefined, moveTime, allowUndo });
+  const start = () => {
+    setLS('bh.prefs', { ...getLS<object>('bh.prefs', {}), gameTime });
+    c.send({ t: 'start', uid: c.me.uid, game, opts: game === 'go' ? { size } : undefined, moveTime: 0, gameTime, allowUndo });
+  };
   const previews = useMemo(() => Object.fromEntries(GAME_META.map((m) => [m.id, GAMES[m.id].create(m.id === 'go' ? { size: 9 } : undefined)])), []);
   const leave = () => {
     dropController(view.config.code);
@@ -110,6 +116,14 @@ export function RoomLobby({ c }: { c: RoomController }) {
             {c.isHost && <button className="btn-ghost text-sm" onClick={() => c.send({ t: 'bot', level: 2 })}><Bot className="h-4 w-4" />ไม่รอแล้ว เล่นกับบอทแทน</button>}
             <button className="btn-ghost text-sm" onClick={leave}><LayoutGrid className="h-4 w-4" />เมนูเกมทั้งหมด</button>
           </div>
+          <JoinByCode
+            className="mt-4 border-t border-slate-900/10 pt-4 text-left"
+            current={view.config.code}
+            onLeave={() => {
+              skipRoom(view.config.code);
+              dropController(view.config.code);
+            }}
+          />
         </div>
       )}
 
@@ -137,7 +151,7 @@ export function RoomLobby({ c }: { c: RoomController }) {
           {game === 'go' && (
             <Opt label="ขนาดกระดาน" value={size} onChange={setSize} options={[[9, '9×9'], [13, '13×13'], [19, '19×19']]} />
           )}
-          <Opt label="เวลาเดินต่อตา" value={moveTime} onChange={setMoveTime} options={[[30, '30 วิ'], [60, '1 นาที'], [180, '3 นาที'], [0, 'ไม่จำกัด']]} />
+          <GameClock value={gameTime} onChange={setGameTime} />
           <Opt label="ขอเดินย้อน" value={allowUndo ? 1 : 0} onChange={(v) => setAllowUndo(v === 1)} options={[[1, 'อนุญาต'], [0, 'ไม่อนุญาต']]} />
         </div>
         <button className="btn-amber mt-4 w-full py-3 text-base" disabled={waiting} onClick={start}>
@@ -179,6 +193,31 @@ function Opt<T extends number>({ label, value, onChange, options }: { label: str
             {l}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** เวลาเกมต่อคน: เริ่ม 15 นาที กด −/+ ทีละ 5 นาที (5–120 นาที) หรือไม่จำกัด */
+function GameClock({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const unlimited = value === 0;
+  const min = unlimited ? 15 : value / 60;
+  return (
+    <div>
+      <div className="mb-1 text-sm text-slate-300">เวลาเกม (ต่อคน)</div>
+      <div className="flex items-center gap-1 rounded-xl bg-slate-900/[0.05] p-1">
+        <button type="button" aria-label="ลดเวลา 5 นาที" disabled={unlimited || value <= 300} onClick={() => onChange(value - 300)} className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-slate-900/[0.07] disabled:opacity-30">
+          <Minus className="h-4 w-4" />
+        </button>
+        <button type="button" onClick={() => unlimited && onChange(900)} className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm tabular-nums ${!unlimited ? 'bg-amber font-semibold text-slate-900' : 'text-slate-300 hover:bg-slate-900/[0.07]'}`} data-testid="game-time">
+          {min} นาที
+        </button>
+        <button type="button" aria-label="เพิ่มเวลา 5 นาที" disabled={value >= 7200} onClick={() => onChange(unlimited ? 900 : value + 300)} className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-slate-900/[0.07] disabled:opacity-30">
+          <Plus className="h-4 w-4" />
+        </button>
+        <button type="button" onClick={() => onChange(0)} className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-sm ${unlimited ? 'bg-amber font-semibold text-slate-900' : 'text-slate-300 hover:bg-slate-900/[0.07]'}`}>
+          ไม่จำกัด
+        </button>
       </div>
     </div>
   );

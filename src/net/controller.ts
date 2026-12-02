@@ -127,7 +127,9 @@ export class RoomController {
 
   /** เข้าห้องที่มีอยู่ (ถ้าเป็น host เดิมจะกลับมาคุมห้องต่อ) */
   async join(brokerIndex?: number) {
-    const order = brokerIndex !== undefined ? [brokerIndex, ...this.brokerUrls.map((_, i) => i).filter((i) => i !== brokerIndex)] : this.brokerUrls.map((_, i) => i);
+    const once = brokerIndex !== undefined ? [brokerIndex, ...this.brokerUrls.map((_, i) => i).filter((i) => i !== brokerIndex)] : this.brokerUrls.map((_, i) => i);
+    // เซิร์ฟเวอร์สาธารณะบางตัวต่อไม่ติดเป็นครั้งคราว: วนลองทุกตัว 2 รอบก่อนบอกว่าไม่พบห้อง
+    const order = [...once, ...once];
     for (const i of order) {
       if (this.closed) return;
       try {
@@ -406,37 +408,49 @@ export function pickAutoRoom(rooms: LobbyEntry[], myUid: string, skip: Set<strin
   return rooms.filter((e) => isLiveAutoRoom(e, now) && e.hostUid !== myUid && !skip.has(e.code)).sort(olderRoom)[0] ?? null;
 }
 
-/** สแกนรายการห้องจาก broker ที่ต่อได้ตัวแรก */
+/**
+ * สแกนรายการห้องจากทุก broker พร้อมกัน
+ * (เครื่องสองเครื่องอาจต่อ broker ได้ไม่เหมือนกัน ถ้าดูแค่ตัวแรกจะมองไม่เห็นห้องของอีกฝ่าย)
+ * broker ที่คืนให้ = ตัวลำดับต้นสุดที่ต่อได้ ใช้สร้างห้องใหม่
+ */
 export function scanLobby(ms = 1500, urls = BROKERS): Promise<{ broker: number; rooms: LobbyEntry[] }> {
   return new Promise((resolve, reject) => {
-    let i = 0;
-    const tryNext = () => {
-      if (i >= urls.length) return reject(new Error('offline'));
-      const broker = i++;
+    const found = new Map<string, LobbyEntry>();
+    const ok: number[] = [];
+    let pending = urls.length;
+    const finish = () => {
+      if (--pending > 0) return;
+      if (!ok.length) return reject(new Error('offline'));
+      resolve({ broker: Math.min(...ok), rooms: [...found.values()] });
+    };
+    urls.forEach((url, broker) => {
       const rooms = new Map<string, LobbyEntry>();
-      const client = mqtt.connect(urls[broker], { connectTimeout: 5000, reconnectPeriod: 0, clientId: `bhs_${uidGen()}` });
+      let client: MqttClient;
+      try {
+        client = mqtt.connect(url, { connectTimeout: 5000, reconnectPeriod: 0, clientId: `bhs_${uidGen()}` });
+      } catch {
+        finish();
+        return;
+      }
       let done = false;
-      const fail = setTimeout(() => {
-        if (done) return;
-        done = true;
-        client.end(true);
-        tryNext();
-      }, 6000);
-      client.on('error', () => {
+      const end = (connected: boolean) => {
         if (done) return;
         done = true;
         clearTimeout(fail);
         client.end(true);
-        tryNext();
-      });
+        if (connected) {
+          ok.push(broker);
+          for (const [code, e] of rooms) if (!found.has(code)) found.set(code, { ...e, broker });
+        }
+        finish();
+      };
+      const fail = setTimeout(() => end(false), 6000);
+      client.on('error', () => end(false));
+      client.on('close', () => end(false));
       client.on('connect', () => {
         clearTimeout(fail);
         client.subscribe(`${PREFIX}/lobby/+`);
-        setTimeout(() => {
-          done = true;
-          client.end(true);
-          resolve({ broker, rooms: [...rooms.values()] });
-        }, ms);
+        setTimeout(() => end(true), ms);
       });
       client.on('message', (topic, payload) => {
         const code = topic.split('/').pop()!;
@@ -448,7 +462,6 @@ export function scanLobby(ms = 1500, urls = BROKERS): Promise<{ broker: number; 
           /* ignore */
         }
       });
-    };
-    tryNext();
+    });
   });
 }

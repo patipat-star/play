@@ -4,6 +4,7 @@ import { RoomController, pickAutoRoom, scanLobby } from '../net/controller';
 import { newRoomCode, type RoomConfig } from '../net/room';
 import { go as nav } from '../lib/router';
 import { getLS, getProfile } from '../lib/store';
+import { JoinByCode } from './JoinByCode';
 import { currentRoom, registerController } from './useRoom';
 
 const SKIP = 'bh.skip';
@@ -54,7 +55,7 @@ export function AutoMatch() {
         const { broker, rooms } = await scanLobby(1500);
         const room = pickAutoRoom(rooms, me.uid, skipped());
         if (room) {
-          nav(`room/${room.code}?b=${broker}&auto=1`);
+          nav(`room/${room.code}?b=${room.broker}&auto=1`);
           return;
         }
         setMsg('กำลังเปิดห้องใหม่…');
@@ -101,6 +102,7 @@ export function AutoMatch() {
         <button className="btn-ghost text-sm" onClick={() => nav('menu')}><Bot className="h-4 w-4" />เล่นกับบอท</button>
         <button className="btn-ghost text-sm" onClick={() => nav('menu')}><LayoutGrid className="h-4 w-4" />เมนูเกมทั้งหมด</button>
       </div>
+      <JoinByCode className="w-full max-w-sm text-left" />
     </div>
   );
 }

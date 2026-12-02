@@ -154,3 +154,44 @@ describe('ห้องแบบ "เข้าห้องก่อน แล้�
     expect(v.status).toBe('waiting');
   });
 });
+
+describe('เวลาเกมต่อคน (นาฬิกาหมากรุก)', () => {
+  const ready = () => {
+    const d = doc({ pick: true, moveTime: 0 });
+    push(d, { t: 'join', uid: 'B', name: 'บี', avatar: '🐼' }, 1500);
+    return d;
+  };
+  it('รับเฉพาะ 0 หรือ 5–120 นาทีทีละ 5 นาที', () => {
+    for (const bad of [60, 400, 0.5, 7500, -300]) {
+      const d = ready();
+      expect(push(d, { t: 'start', uid: 'A', game: 'chess', moveTime: 0, gameTime: bad, allowUndo: true }, 2000).status).toBe('choosing');
+    }
+    const d = ready();
+    const v = push(d, { t: 'start', uid: 'A', game: 'chess', moveTime: 0, gameTime: 900, allowUndo: true }, 2000);
+    expect(v.status).toBe('playing');
+    expect(v.bank).toEqual([900_000, 900_000]);
+  });
+  it('หักเวลาเฉพาะฝ่ายที่เดิน และหมดเวลาเมื่อเวลาเกมหมด', () => {
+    const d = ready();
+    push(d, { t: 'start', uid: 'A', game: 'chess', moveTime: 0, gameTime: 300, allowUndo: true }, 10_000);
+    const k0 = key(d);
+    let v = push(d, { t: 'move', uid: 'A', key: k0 }, 70_000); // ขาวใช้ 60 วิ
+    expect(v.bank).toEqual([240_000, 300_000]);
+    expect(remainingMs(v, 100_000)).toBe(270_000); // ดำคิดไป 30 วิ
+    v = push(d, { t: 'move', uid: 'B', key: key(d) }, 170_000); // ดำใช้ 100 วิ
+    expect(v.bank).toEqual([240_000, 200_000]);
+    // ขาวเหลือ 240 วิ: ส่งหมดเวลาก่อนกำหนดถูกเพิกเฉย
+    v = push(d, { t: 'timeout', seat: 0 }, 170_000 + 200_000);
+    expect(v.status).toBe('playing');
+    v = push(d, { t: 'timeout', seat: 0 }, 170_000 + 240_000);
+    expect(v.status).toBe('over');
+    expect(v.result?.winner).toBe(1);
+  });
+  it('ไม่จำกัดเวลา: ไม่มีนาฬิกาและไม่หมดเวลา', () => {
+    const d = ready();
+    let v = push(d, { t: 'start', uid: 'A', game: 'chess', moveTime: 0, gameTime: 0, allowUndo: true }, 2000);
+    expect(remainingMs(v, 10_000_000)).toBeNull();
+    v = push(d, { t: 'timeout', seat: 0 }, 10_000_000);
+    expect(v.status).toBe('playing');
+  });
+});

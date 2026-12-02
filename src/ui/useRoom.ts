@@ -115,7 +115,7 @@ export function useAuthority(c: RoomController | undefined, view: RoomView | nul
   }, [c, view]);
 
   useEffect(() => {
-    if (!c || !view || !c.isHost || view.status !== 'playing' || !view.config.moveTime) return;
+    if (!c || !view || !c.isHost || view.status !== 'playing' || (!view.config.moveTime && !view.config.gameTime)) return;
     const id = setInterval(() => {
       const v = c.view;
       if (!v || v.status !== 'playing') return;

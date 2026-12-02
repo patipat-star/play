@@ -20,6 +20,8 @@ export interface RoomConfig {
   opts?: GameOptions;
   /** วินาทีต่อตา (0 = ไม่จำกัด) */
   moveTime: number;
+  /** เวลาเกมรวมต่อคน หน่วยวินาที แบบนาฬิกาหมากรุก (0/ไม่มี = ไม่จำกัด) */
+  gameTime?: number;
   /** วินาทีที่รอผู้เล่นเข้าห้อง */
   waitTime: number;
   allowUndo: boolean;
@@ -49,7 +51,7 @@ export type Action =
   | { t: 'timeout'; seat: Player }
   | { t: 'chat'; uid: string; text: string }
   | { t: 'rematch'; uid: string }
-  | { t: 'start'; uid: string; game: GameId; opts?: GameOptions; moveTime: number; allowUndo: boolean }
+  | { t: 'start'; uid: string; game: GameId; opts?: GameOptions; moveTime: number; gameTime?: number; allowUndo: boolean }
   | { t: 'menu'; uid: string };
 
 export type LoggedAction = Action & { id: string; at: number };
@@ -78,6 +80,8 @@ export interface RoomView {
   moves: unknown[];
   states: unknown[];
   turnStart: number;
+  /** เวลาเกมที่เหลือของแต่ละฝ่าย (มิลลิวินาที) ไม่รวมตาที่กำลังเดินอยู่ */
+  bank: [number, number];
   result: GameStatus | null;
   pendingUndo: Player | null;
   pendingDraw: Player | null;
@@ -112,6 +116,13 @@ function freshGame(v: RoomView) {
   v.pendingUndo = null;
   v.pendingDraw = null;
   v.rematch = [];
+  const bank = (v.config.gameTime ?? 0) * 1000;
+  v.bank = [bank, bank];
+}
+
+/** ค่าเวลาเกมที่รับได้: 0 (ไม่จำกัด) หรือ 5–120 นาที ทีละ 5 นาที */
+export function validGameTime(s: unknown): boolean {
+  return s === undefined || s === 0 || (typeof s === 'number' && s % 300 === 0 && s >= 300 && s <= 7200);
 }
 
 export function reduceRoom(doc: RoomDoc): RoomView {
@@ -125,6 +136,7 @@ export function reduceRoom(doc: RoomDoc): RoomView {
     moves: [],
     states: [],
     turnStart: doc.config.createdAt,
+    bank: [0, 0],
     result: null,
     pendingUndo: null,
     pendingDraw: null,
@@ -153,6 +165,12 @@ export function reduceRoom(doc: RoomDoc): RoomView {
       v.status = v.config.pick ? 'choosing' : 'playing';
       v.turnStart = at;
     }
+  };
+  /** หักเวลาที่ใช้ไปในตาปัจจุบันออกจากเวลาเกมของฝ่ายที่ถึงตา (เรียกก่อนเปลี่ยน turnStart) */
+  const spend = (at: number) => {
+    if (v.status !== 'playing' || !v.config.gameTime) return;
+    const t = g.turn(v.state) as Player;
+    v.bank[t] = Math.max(0, v.bank[t] - Math.max(0, at - v.turnStart));
   };
   /** ที่นั่งของผู้กระทำ (ในโหมดเครื่องเดียว ผู้กระทำคือฝ่ายที่ถึงตา) */
   const actor = (uid: string): Player | null => seatOf(v, uid);
@@ -183,6 +201,7 @@ export function reduceRoom(doc: RoomDoc): RoomView {
         if (!seat || seat.uid !== a.uid) break; // ไม่ใช่ตาของผู้เล่นนี้ (กดพร้อมกัน/ผิดตา) → เพิกเฉย
         const m = findMove(v.config.game, v.state, a.key);
         if (!m) break;
+        spend(a.at);
         v.state = g.apply(v.state, m);
         v.moves.push(m);
         v.states.push(v.state);
@@ -200,12 +219,16 @@ export function reduceRoom(doc: RoomDoc): RoomView {
         if (!lastMoveIndexOf(v, s, g)) break;
         v.pendingUndo = s;
         // บอทยอมให้ย้อนเสมอ
-        if (v.seats[other(s)]?.bot) doUndo(v, s, g, a.at);
+        if (v.seats[other(s)]?.bot) {
+          spend(a.at);
+          doUndo(v, s, g, a.at);
+        }
         break;
       }
       case 'undo-ok': {
         const s = actor(a.uid);
         if (s === null || v.pendingUndo === null || v.pendingUndo === s) break;
+        spend(a.at);
         doUndo(v, v.pendingUndo, g, a.at);
         break;
       }
@@ -219,6 +242,7 @@ export function reduceRoom(doc: RoomDoc): RoomView {
       case 'undo-now': {
         // โหมดฝึกซ้อม/เครื่องเดียว: ย้อนได้ทันที
         if (v.config.mode !== 'local' || v.moves.length === 0) break;
+        spend(a.at);
         if (v.status === 'over') {
           v.status = 'playing';
           v.result = null;
@@ -268,10 +292,13 @@ export function reduceRoom(doc: RoomDoc): RoomView {
         break;
       }
       case 'timeout': {
-        if (v.status !== 'playing' || !v.config.moveTime) break;
+        if (v.status !== 'playing') break;
         const turn = g.turn(v.state) as Player;
         if (a.seat !== turn) break;
-        if (a.at - v.turnStart < v.config.moveTime * 1000 - 300) break; // ยังไม่หมดเวลาจริง
+        const used = a.at - v.turnStart;
+        const moveOut = !!v.config.moveTime && used >= v.config.moveTime * 1000 - 300;
+        const gameOut = !!v.config.gameTime && used >= v.bank[turn] - 300;
+        if (!moveOut && !gameOut) break; // ยังไม่หมดเวลาจริง
         finish({ over: true, winner: other(turn), reason: `${name(turn)} หมดเวลา` }, a.at);
         break;
       }
@@ -288,11 +315,12 @@ export function reduceRoom(doc: RoomDoc): RoomView {
         const size = a.opts?.size;
         if (size !== undefined && ![9, 13, 19].includes(size)) break;
         if (![0, 30, 60, 180].includes(a.moveTime)) break;
+        if (!validGameTime(a.gameTime)) break;
         if (v.finishedRounds.some((r) => r.round === v.round)) {
           v.seats = [v.seats[1], v.seats[0]]; // เกมใหม่สลับฝ่ายเดินก่อน
           v.round++;
         }
-        v.config = { ...v.config, game: a.game, opts: a.game === 'go' ? { size: size ?? 9 } : undefined, moveTime: a.moveTime, allowUndo: !!a.allowUndo };
+        v.config = { ...v.config, game: a.game, opts: a.game === 'go' ? { size: size ?? 9 } : undefined, moveTime: a.moveTime, gameTime: a.gameTime ?? 0, allowUndo: !!a.allowUndo };
         g = GAMES[a.game];
         freshGame(v);
         v.status = 'playing';
@@ -355,8 +383,12 @@ function popMoves(v: RoomView, n: number, at: number) {
 
 /** คำนวณเวลาที่เหลือของตาปัจจุบัน (มิลลิวินาที) */
 export function remainingMs(v: RoomView, now: number): number | null {
-  if (!v.config.moveTime || v.status !== 'playing') return null;
-  return Math.max(0, v.config.moveTime * 1000 - (now - v.turnStart));
+  if (v.status !== 'playing' || (!v.config.moveTime && !v.config.gameTime)) return null;
+  const used = now - v.turnStart;
+  let left = Infinity;
+  if (v.config.moveTime) left = v.config.moveTime * 1000 - used;
+  if (v.config.gameTime) left = Math.min(left, v.bank[GAMES[v.config.game].turn(v.state) as Player] - used);
+  return Math.max(0, left);
 }
 
 export function newRoomCode(): string {

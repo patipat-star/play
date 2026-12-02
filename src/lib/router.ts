@@ -29,6 +29,19 @@ export function go(path: string) {
   location.hash = '#/' + path.replace(/^\//, '');
 }
 
+/**
+ * ลิงก์เชิญเข้าห้อง ใช้ ?r= แทน #/room/ เพราะแอปแชทบางตัวตัดลิงก์ตรงเครื่องหมาย #
+ * ทำให้เพื่อนเปิดได้แค่หน้าแรกแล้วไปเข้าห้องอื่น
+ */
 export function roomLink(code: string, broker: number) {
-  return `${location.origin}${location.pathname}#/room/${code}?b=${broker}`;
+  return `${location.origin}${location.pathname}?r=${code}&b=${broker}`;
+}
+
+/** เปิดจากลิงก์เชิญ ?r=รหัส&b=… → แปลงเป็น #/room/รหัส?b=… */
+export function fromShareLink() {
+  const q = new URLSearchParams(location.search);
+  const r = q.get('r');
+  if (!r || !/^\d{6}$/.test(r)) return;
+  const b = q.get('b');
+  history.replaceState(null, '', `${location.pathname}#/room/${r}${b && /^\d$/.test(b) ? `?b=${b}` : ''}`);
 }

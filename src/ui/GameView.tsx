@@ -109,7 +109,10 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
   const PlayerBar = ({ seat }: { seat: Player }) => {
     const p = view.seats[seat];
     const active = view.status === 'playing' && turn === seat;
-    const secs = active && left !== null ? Math.ceil(left / 1000) : null;
+    const gt = view.config.gameTime;
+    // เวลาเกมต่อคน: ฝ่ายที่ถึงตานับถอยหลัง อีกฝ่ายแสดงเวลาที่เหลือค้างไว้
+    const secs = active && left !== null ? Math.ceil(left / 1000) : gt && view.status === 'playing' ? Math.ceil(view.bank[seat] / 1000) : null;
+    const clock = gt ? fmt(secs ?? gt) : view.config.moveTime ? (secs !== null ? fmt(secs) : fmt(view.config.moveTime)) : active ? 'ตาเดิน' : '∞';
     return (
       <div className={`flex items-center gap-3 rounded-xl px-3 py-2 transition ${active ? 'bg-amber/15 ring-1 ring-amber/60' : 'bg-slate-900/[0.04]'}`}>
         <div className="relative text-2xl leading-none">
@@ -125,8 +128,8 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
             {offline(p) && <span className="text-red-600"> • หลุดการเชื่อมต่อ</span>}
           </div>
         </div>
-        <div className={`rounded-lg px-2 py-1 font-mono text-sm tabular-nums ${secs !== null && secs <= 10 ? 'bg-coral text-white' : active ? 'bg-amber text-slate-900' : 'bg-slate-900/[0.05] text-slate-400'}`}>
-          {view.config.moveTime ? (secs !== null ? fmt(secs) : fmt(view.config.moveTime)) : active ? 'ตาเดิน' : '∞'}
+        <div className={`rounded-lg px-2 py-1 font-mono text-sm tabular-nums ${active && secs !== null && secs <= 10 ? 'bg-coral text-white' : active ? 'bg-amber text-slate-900' : 'bg-slate-900/[0.05] text-slate-400'}`}>
+          {clock}
         </div>
       </div>
     );
@@ -222,7 +225,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
           </div>
           <div className="card space-y-1 p-3 text-sm text-slate-300">
             <div className="mb-1 flex items-center gap-2 font-semibold text-slate-100"><Settings2 className="h-4 w-4" />การตั้งค่า</div>
-            <div>เวลาต่อตา: {view.config.moveTime ? fmt(view.config.moveTime) : 'ไม่จำกัด'}</div>
+            {view.config.gameTime ? <div>เวลาเกม: {view.config.gameTime / 60} นาที ต่อคน</div> : <div>เวลาต่อตา: {view.config.moveTime ? fmt(view.config.moveTime) : 'ไม่จำกัด'}</div>}
             <div>ขอเดินย้อน: {local ? 'ได้ทันที (ฝึกซ้อม)' : view.config.allowUndo ? 'อนุญาต' : 'ไม่อนุญาต'}</div>
             {info && <div className="text-amber-700">{info}</div>}
           </div>
