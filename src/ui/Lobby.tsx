@@ -86,6 +86,11 @@ export function Lobby() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16">
+      {import.meta.env.VITE_PREVIEW && (
+        <div className="mt-3 rounded-xl bg-amber/10 px-3 py-2 text-sm text-amber-700 ring-1 ring-amber/30">
+          หน้านี้เป็นตัวอย่างดีไซน์กระดาน 3 มิติ กด "เล่นกับบอท" หรือ "2 คนจอเดียว" ที่เกมไหนก็ได้เพื่อลอง ส่วนห้องออนไลน์ใช้ได้บนเว็บจริงเท่านั้น
+        </div>
+      )}
       <header className="flex items-center gap-3 py-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber text-xl shadow-lg shadow-amber/30">♟</div>
         <div className="min-w-0 flex-1">
@@ -93,17 +98,17 @@ export function Lobby() {
           <div className="hidden text-xs text-slate-400 sm:block">7 เกมกระดาน • เล่นได้ทันที ไม่ต้องสมัคร</div>
         </div>
         <button className="btn-ghost hidden px-3 sm:inline-flex" onClick={() => nav('history')}><History className="h-4 w-4" />ประวัติ</button>
-        <button className="flex items-center gap-2 rounded-full bg-white/5 py-1 pl-1 pr-3 ring-1 ring-white/10 hover:bg-white/10" onClick={() => setEditProfile(true)}>
+        <button className="flex items-center gap-2 rounded-full bg-slate-900/[0.04] py-1 pl-1 pr-3 ring-1 ring-slate-900/10 hover:bg-slate-900/[0.07]" onClick={() => setEditProfile(true)}>
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-xl">{profile.avatar}</span>
           <span className="max-w-[8rem] truncate text-sm">{profile.name}</span>
         </button>
       </header>
 
       <section className="card mb-6 overflow-hidden p-5 sm:p-6">
-        <div className="grid items-center gap-5 md:grid-cols-[1.3fr_1fr]">
-          <div>
+        <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[1.3fr_1fr]">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold leading-snug sm:text-3xl">
-              เลือกเกม แล้ว<span className="text-amber">เล่นได้เลย</span>
+              เลือกเกม แล้ว<span className="text-amber-700">เล่นได้เลย</span>
             </h1>
             <p className="mt-2 text-sm text-slate-300">สร้างห้อง ส่งลิงก์ให้เพื่อน เพื่อนกดแล้วเข้าห้องได้ทันที (ห้องละ 2 คน) แล้วค่อยเลือกเกมเล่นด้วยกัน</p>
             <button className="btn-amber mt-4 w-full py-3.5 text-base sm:w-auto sm:px-8" onClick={() => start({ game: 'checkers', mode: 'online', ...DEFAULTS })}>
@@ -114,7 +119,7 @@ export function Lobby() {
             )}
           </div>
           <form
-            className="rounded-2xl bg-black/20 p-4 ring-1 ring-white/5"
+            className="min-w-0 rounded-2xl bg-raised p-4 ring-1 ring-slate-900/[0.06]"
             onSubmit={(e) => {
               e.preventDefault();
               if (/^\d{6}$/.test(code)) nav(`room/${code}`);
@@ -130,7 +135,7 @@ export function Lobby() {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="รหัส 6 หลัก"
-                className="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2.5 text-center font-mono text-lg tracking-[0.15em] sm:tracking-[0.3em] ring-1 ring-white/10 focus:outline-none focus:ring-amber"
+                className="min-w-0 flex-1 rounded-xl px-3 py-2.5 text-center font-mono text-lg tracking-[0.15em] placeholder:font-sans placeholder:text-base placeholder:tracking-normal sm:tracking-[0.3em] bg-white ring-1 ring-slate-900/10 focus:outline-none focus:ring-amber"
               />
               <button className="btn-amber shrink-0 px-3" disabled={code.length !== 6}><LogIn className="h-4 w-4" />เข้าห้อง</button>
             </div>
@@ -139,11 +144,11 @@ export function Lobby() {
         </div>
       </section>
 
-      {error && <div className="mb-4 rounded-xl bg-coral/15 p-3 text-sm text-coral ring-1 ring-coral/30">{error}</div>}
+      {error && <div className="mb-4 rounded-xl bg-coral/15 p-3 text-sm text-red-600 ring-1 ring-coral/30">{error}</div>}
 
       {rooms.length > 0 && (
         <section className="mb-6">
-          <h2 className="mb-2 flex items-center gap-2 font-semibold"><Wifi className="h-4 w-4 text-emerald" />ห้องที่เปิดรออยู่</h2>
+          <h2 className="mb-2 flex items-center gap-2 font-semibold"><Wifi className="h-4 w-4 text-emerald-700" />ห้องที่เปิดรออยู่</h2>
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
             {rooms.map((r) => (
               <button key={r.code} onClick={() => nav(`room/${r.code}?b=${r.broker}`)} className="card flex min-w-[220px] items-center gap-3 p-3 text-left hover:ring-amber/50">
@@ -203,7 +208,7 @@ export function Lobby() {
         {rules && <RulesSheet key="rules" game={rules} onClose={() => setRules(null)} />}
         {editProfile && <ProfileSheet key="profile" onClose={() => setEditProfile(false)} />}
         {busy && (
-          <motion.div key="busy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <motion.div key="busy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
             <div className="card flex items-center gap-3 px-5 py-4"><span className="h-5 w-5 animate-spin rounded-full border-2 border-amber border-t-transparent" />{busy}</div>
           </motion.div>
         )}
@@ -220,9 +225,9 @@ function preview(id: GameId) {
 
 function Seg<T extends string | number>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div className="flex flex-wrap gap-1 rounded-xl bg-black/30 p-1">
+    <div className="flex flex-wrap gap-1 rounded-xl bg-slate-900/[0.05] p-1">
       {options.map(([v, l]) => (
-        <button key={String(v)} type="button" onClick={() => onChange(v)} className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm transition ${value === v ? 'bg-amber font-semibold text-slate-900' : 'text-slate-300 hover:bg-white/10'}`}>
+        <button key={String(v)} type="button" onClick={() => onChange(v)} className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm transition ${value === v ? 'bg-amber font-semibold text-slate-900' : 'text-slate-300 hover:bg-slate-900/[0.07]'}`}>
           {l}
         </button>
       ))}
@@ -263,11 +268,11 @@ function ProfileSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="โปรไฟล์ของคุณ" onClose={onClose}>
       <label className="mb-1 block text-sm text-slate-300" htmlFor="nick">ชื่อเล่น</label>
-      <input id="nick" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && updateProfile({ name: name.trim() })} className="mb-3 w-full rounded-xl bg-black/30 px-3 py-2 text-base ring-1 ring-white/10 focus:outline-none focus:ring-amber" />
+      <input id="nick" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && updateProfile({ name: name.trim() })} className="mb-3 w-full rounded-xl bg-slate-900/[0.05] px-3 py-2 text-base ring-1 ring-slate-900/10 focus:outline-none focus:ring-amber" />
       <div className="mb-1 text-sm text-slate-300">รูปประจำตัว</div>
       <div className="mb-3 grid grid-cols-8 gap-1">
         {AVATARS.map((a) => (
-          <button key={a} className={`rounded-lg p-1 text-2xl ${p.avatar === a ? 'bg-amber/30 ring-2 ring-amber' : 'hover:bg-white/10'}`} onClick={() => updateProfile({ avatar: a })}>{a}</button>
+          <button key={a} className={`rounded-lg p-1 text-2xl ${p.avatar === a ? 'bg-amber/30 ring-2 ring-amber' : 'hover:bg-slate-900/[0.07]'}`} onClick={() => updateProfile({ avatar: a })}>{a}</button>
         ))}
       </div>
       <div className="mb-3 grid grid-cols-2 gap-2">

@@ -24,7 +24,7 @@ export function RulesSheet({ game, onClose }: { game: GameId; onClose: () => voi
   };
   return (
     <Sheet title={`กติกา ${meta.name}`} onClose={onClose}>
-      <p className="mb-3 rounded-xl bg-amber/10 p-3 text-sm text-amber ring-1 ring-amber/30">🎯 เป้าหมาย: {r.goal}</p>
+      <p className="mb-3 rounded-xl bg-amber/10 p-3 text-sm text-amber-700 ring-1 ring-amber/30">🎯 เป้าหมาย: {r.goal}</p>
       <div className="mb-4">
         <div className="mb-1 flex items-center justify-between text-sm">
           <span className="font-semibold">กระดานทดลอง — ลองแตะเดินได้ทั้งสองฝ่าย</span>
@@ -43,7 +43,7 @@ export function RulesSheet({ game, onClose }: { game: GameId; onClose: () => voi
       </div>
       {r.sections.map((sec) => (
         <div key={sec.h} className="mb-3">
-          <h3 className="mb-1 font-semibold text-amber">{sec.h}</h3>
+          <h3 className="mb-1 font-semibold text-amber-700">{sec.h}</h3>
           <ul className="space-y-1 text-sm text-slate-200">
             {sec.items.map((it) => (
               <li key={it}>{it}</li>

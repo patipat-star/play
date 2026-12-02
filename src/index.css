@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 html,
 body,
@@ -14,45 +14,107 @@ body {
   @apply bg-ink text-slate-100 font-sans antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
-  background-image: radial-gradient(1200px 600px at 10% -10%, rgba(245, 158, 11, 0.08), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgba(16, 185, 129, 0.07), transparent 60%);
+  background-image: radial-gradient(1000px 520px at 0% -10%, rgba(255, 176, 32, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 105% 0%, rgba(31, 199, 122, 0.10), transparent 60%);
   background-attachment: fixed;
 }
 button {
   touch-action: manipulation;
 }
 .wood {
-  background-color: #c8955a;
-  background-image: repeating-linear-gradient(92deg, rgba(120, 72, 30, 0.18) 0 2px, transparent 2px 9px),
-    repeating-linear-gradient(88deg, rgba(255, 230, 190, 0.12) 0 1px, transparent 1px 13px),
-    radial-gradient(ellipse at 30% 20%, rgba(255, 220, 170, 0.35), transparent 60%),
-    linear-gradient(135deg, #d7a568, #b47c43);
+  background-color: #f0cf96;
+  background-image: repeating-linear-gradient(92deg, rgba(170, 110, 50, 0.12) 0 2px, transparent 2px 10px),
+    repeating-linear-gradient(88deg, rgba(255, 245, 225, 0.25) 0 1px, transparent 1px 14px),
+    radial-gradient(ellipse at 30% 20%, rgba(255, 250, 235, 0.6), transparent 60%),
+    linear-gradient(135deg, #f7dba8, #e2b673);
 }
 .wood-dark {
-  background-color: #8a5a2f;
-  background-image: repeating-linear-gradient(92deg, rgba(60, 30, 10, 0.25) 0 2px, transparent 2px 9px),
-    linear-gradient(135deg, #9b6635, #74471f);
+  background-color: #c98a4b;
+  background-image: repeating-linear-gradient(92deg, rgba(110, 60, 20, 0.16) 0 2px, transparent 2px 9px),
+    linear-gradient(135deg, #d99a5a, #b5743a);
 }
 .felt {
-  background: radial-gradient(ellipse at 40% 30%, #1f7a56, #11523a);
+  background: radial-gradient(ellipse at 40% 30%, #3cc184, #1f9963);
 }
 @layer components {
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition active:scale-[.97] disabled:opacity-40 disabled:pointer-events-none;
+  @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition active:scale-[.97] disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber;
 }
 .btn-amber {
-  @apply btn bg-amber text-slate-900 hover:brightness-110 shadow-lg shadow-amber/20;
+  @apply btn bg-amber text-slate-900 hover:brightness-105 shadow-md shadow-amber/30;
 }
 .btn-emerald {
-  @apply btn bg-emerald text-slate-900 hover:brightness-110;
+  @apply btn bg-emerald text-white hover:brightness-105 shadow-md shadow-emerald/25;
 }
 .btn-ghost {
-  @apply btn bg-white/5 hover:bg-white/10 ring-1 ring-white/10;
+  @apply btn bg-white text-slate-200 hover:bg-raised ring-1 ring-slate-900/10 shadow-sm;
 }
 .card {
-  @apply rounded-2xl bg-surface/90 ring-1 ring-white/5 shadow-xl;
+  @apply rounded-2xl bg-surface ring-1 ring-slate-900/[0.06] shadow-[0_1px_2px_rgba(15,23,42,.05),0_10px_30px_-14px_rgba(15,23,42,.18)];
 }
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ---------- โต๊ะเกม 3 มิติ: กระดานหนาวางบนโต๊ะใต้โคมไฟ ---------- */
+.table-stage {
+  --tilt: 0deg;
+  --edge: #c98a4b;
+  --edge-mid: #b3743a;
+  --edge-deep: #8f5a2b;
+  perspective: 1500px;
+  perspective-origin: 50% -10%;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 40%, rgba(255, 196, 110, 0.16), transparent 72%);
+}
+.table-stage.is-3d {
+  --tilt: 18deg;
+  padding: 1.5% 4% 6%;
+}
+@media (max-width: 640px) {
+  .table-stage.is-3d { --tilt: 12deg; padding: 1% 2.5% 6%; }
+}
+.slab {
+  transform: rotateX(var(--tilt));
+  transform-origin: 50% 70%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* ความหนาของกระดาน: เงาซ้อนลงด้านล่างกลายเป็นขอบไม้ด้านหน้าเมื่อเอียง */
+.slab-body {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 236, 200, 0.35),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 1px 0 var(--edge), 0 2px 0 var(--edge), 0 3px 0 var(--edge), 0 4px 0 var(--edge),
+    0 5px 0 var(--edge), 0 6px 0 var(--edge-mid), 0 7px 0 var(--edge-mid), 0 8px 0 var(--edge-mid),
+    0 9px 0 var(--edge-mid), 0 10px 0 var(--edge-mid), 0 11px 0 var(--edge-deep), 0 12px 0 var(--edge-deep),
+    0 13px 0 var(--edge-deep), 0 16px 6px rgba(10, 30, 70, 0.3),
+    0 30px 40px -8px rgba(10, 30, 70, 0.45);
+}
+.slab-body.compact {
+  box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.3), 0 3px 0 var(--edge), 0 5px 0 var(--edge-deep), 0 10px 14px -4px rgba(0, 0, 0, 0.6);
+}
+.slab-body.felt-edge { --edge: #1f9963; --edge-mid: #178153; --edge-deep: #106640; }
+/* แสงโคมไฟตกบนผิวกระดาน */
+.lamp-sheen {
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 55% at 38% 18%, rgba(255, 250, 235, 0.35), transparent 60%);
+  mix-blend-mode: soft-light;
+}
+.p3d { transform-style: preserve-3d; }
+/* หมากรุกสากลยืนขึ้นจากกระดาน */
+.stand {
+  transform: rotateX(calc(-1 * var(--tilt)));
+  transform-origin: 50% 90%;
+}
+.lift { transform: translateZ(14px); transition: transform 0.18s ease-out; }
+.stand.lift { transform: rotateX(calc(-1 * var(--tilt))) translateY(-10%); }
+.ground-shadow {
+  background: radial-gradient(closest-side, rgba(40, 20, 0, 0.35), rgba(40, 20, 0, 0.15) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab, .lift { transition: none; }
 }

@@ -59,11 +59,11 @@ export function RoomLobby({ c }: { c: RoomController }) {
   };
 
   const Slot = ({ p }: { p: PlayerInfo | null }) => (
-    <div className={`flex flex-1 items-center gap-2 rounded-xl p-2.5 ${p ? 'bg-white/5' : 'border-2 border-dashed border-white/15'}`}>
+    <div className={`flex flex-1 items-center gap-2 rounded-xl p-2.5 ${p ? 'bg-slate-900/[0.04]' : 'border-2 border-dashed border-slate-900/15'}`}>
       <span className="relative text-3xl">
         {p?.avatar ?? '⌛'}
         {p && !p.bot && p.uid !== c.me.uid && c.peerOnline[p.uid] !== undefined && (
-          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-surface ${c.peerOnline[p.uid] ? 'bg-emerald' : 'bg-coral'}`} />
+          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white ${c.peerOnline[p.uid] ? 'bg-emerald' : 'bg-coral'}`} />
         )}
       </span>
       <span className="min-w-0">
@@ -78,7 +78,7 @@ export function RoomLobby({ c }: { c: RoomController }) {
       <header className="flex items-center gap-2 py-3">
         <button className="btn-ghost px-3" onClick={leave}><ArrowLeft className="h-4 w-4" />ออกจากห้อง</button>
         <div className="flex-1" />
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${waiting ? 'bg-amber/15 text-amber' : 'bg-emerald/15 text-emerald'}`}>
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${waiting ? 'bg-amber/15 text-amber-700' : 'bg-emerald/15 text-emerald-700'}`}>
           ห้อง {view.config.code} • {waiting ? '1/2 คน' : '2/2 เต็มแล้ว'}
         </span>
       </header>
@@ -94,17 +94,17 @@ export function RoomLobby({ c }: { c: RoomController }) {
       {waiting && (
         <div className="card mb-4 p-5 text-center">
           <div className="text-lg font-semibold">ส่งลิงก์นี้ให้เพื่อน กดแล้วเข้าห้องได้ทันที</div>
-          <div className="my-2 font-mono text-4xl font-bold tracking-[0.2em] text-amber">{view.config.code}</div>
+          <div className="my-2 font-mono text-4xl font-bold tracking-[0.2em] text-amber-700">{view.config.code}</div>
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
             {qr && <img src={qr} alt="QR Code เข้าห้อง" className="h-40 w-40 rounded-xl bg-white p-2" />}
             <div className="w-full max-w-xs space-y-2">
-              <div className="break-all rounded-lg bg-black/30 px-2 py-1.5 font-mono text-[11px] text-slate-300" data-testid="room-link">{link}</div>
+              <div className="break-all rounded-lg bg-slate-900/[0.05] px-2 py-1.5 font-mono text-[11px] text-slate-300" data-testid="room-link">{link}</div>
               <button className="btn-emerald w-full" onClick={share}><Share2 className="h-4 w-4" />แชร์ลิงก์ (LINE / แชท)</button>
               <button className="btn-ghost w-full" onClick={copy}><Copy className="h-4 w-4" />{copied ? 'คัดลอกแล้ว ✓' : 'คัดลอกลิงก์'}</button>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-center gap-2 text-sm text-slate-300">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald" />รอเพื่อนเข้าห้อง… <span className="font-mono text-amber">{fmt(leftSec)}</span>
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald" />รอเพื่อนเข้าห้อง… <span className="font-mono text-amber-700">{fmt(leftSec)}</span>
           </div>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {c.isHost && <button className="btn-ghost text-sm" onClick={() => c.send({ t: 'bot', level: 2 })}><Bot className="h-4 w-4" />ไม่รอแล้ว เล่นกับบอทแทน</button>}
@@ -124,7 +124,7 @@ export function RoomLobby({ c }: { c: RoomController }) {
               key={m.id}
               onClick={() => setGame(m.id)}
               aria-pressed={game === m.id}
-              className={`rounded-xl p-2 text-center transition ${game === m.id ? 'bg-amber/20 ring-2 ring-amber' : 'bg-white/5 hover:bg-white/10'}`}
+              className={`rounded-xl p-2 text-center transition ${game === m.id ? 'bg-amber/20 ring-2 ring-amber' : 'bg-slate-900/[0.04] hover:bg-slate-900/[0.07]'}`}
             >
               <div className="pointer-events-none mx-auto w-full max-w-[96px]">
                 <Board game={m.id} state={previews[m.id]} moves={[]} compact />
@@ -173,9 +173,9 @@ function Opt<T extends number>({ label, value, onChange, options }: { label: str
   return (
     <div>
       <div className="mb-1 text-sm text-slate-300">{label}</div>
-      <div className="flex gap-1 rounded-xl bg-black/30 p-1">
+      <div className="flex gap-1 rounded-xl bg-slate-900/[0.05] p-1">
         {options.map(([v, l]) => (
-          <button key={v} type="button" onClick={() => onChange(v)} className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm ${value === v ? 'bg-amber font-semibold text-slate-900' : 'text-slate-300 hover:bg-white/10'}`}>
+          <button key={v} type="button" onClick={() => onChange(v)} className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm ${value === v ? 'bg-amber font-semibold text-slate-900' : 'text-slate-300 hover:bg-slate-900/[0.07]'}`}>
             {l}
           </button>
         ))}

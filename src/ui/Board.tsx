@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { Box, Square } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { getLS, setLS } from '../lib/store';
 import { GAMES } from '../games';
 import type { GameId } from '../games/types';
 import { Piece, PIECE_NAMES } from './Pieces';
@@ -23,6 +25,8 @@ const LETTERS: Record<string, string> = { go: 'ABCDEFGHJKLMNOPQRST', xiangqi: 'a
 
 export function Board({ game, state, flipped = false, moves, onMove, lastMove, moveNo = 0, territory, compact }: Props) {
   const g = GAMES[game];
+  const [view3d, setView3d] = useState(() => getLS<boolean>('bh.view3d', true));
+  const tilt = view3d && !compact;
   const { width: W, height: H, mode } = g.layout(state);
   // การเลือกผูกกับสถานะกระดาน: เมื่อกระดานเปลี่ยน การเลือกเดิมถูกล้างอัตโนมัติ
   const [sel, setSel] = useState<{ s: unknown; prefix: number[]; promo: unknown[] | null }>({ s: state, prefix: [], promo: null });
@@ -95,7 +99,7 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
 
   const pieceSize = game === 'go' ? 0.96 : game === 'chess' ? 0.86 : mode === 'points' ? 0.9 : 0.84;
   const boardClass =
-    game === 'othello' ? 'felt' : game === 'chess' || game === 'checkers' ? '' : 'wood';
+    game === 'othello' ? 'felt' : game === 'chess' || game === 'checkers' ? 'wood-dark' : 'wood';
   const pieceIndices: number[] = [];
   const total = W * H;
   for (let i = 0; i < total; i++) if (g.pieceAt(state, i)) pieceIndices.push(i);
@@ -109,9 +113,12 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
   const coords = !compact;
   const files = LETTERS[game] ?? 'abcdefgh';
 
+  const selected = prefix.length ? prefix[0] : -1;
+  const standing = game === 'chess';
   return (
-    <div className="relative w-full select-none" style={{ aspectRatio: `${W + (mode === 'points' ? 0 : 0)} / ${H}` }}>
-      <div className={`absolute inset-0 rounded-xl shadow-board ${boardClass} ${mode === 'points' ? 'p-[0]' : ''}`} style={{ padding: mode === 'points' ? 0 : undefined }}>
+    <div className={`table-stage relative w-full ${tilt ? 'is-3d' : ''}`}>
+    <div className="slab relative w-full select-none" style={{ aspectRatio: `${W} / ${H}` }}>
+      <div className={`p3d slab-body absolute inset-0 rounded-xl ${compact ? 'compact' : ''} ${game === 'othello' ? 'felt-edge' : ''} ${boardClass}`}>
         {/* ช่องกระดานแบบ cells */}
         {mode === 'cells' && (
           <div className="absolute inset-[2.5%] overflow-hidden rounded-md ring-2 ring-black/30">
@@ -120,13 +127,13 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
                 const { r, c } = pos(i);
                 const dark = (r + c) % 2 === 1;
                 let bg = '';
-                if (game === 'chess') bg = dark ? 'bg-[#8C6239]' : 'bg-[#E9D3B0]';
-                else if (game === 'checkers') bg = dark ? 'bg-[#3F2A1A]' : 'bg-[#E6CFA8]';
+                if (game === 'chess') bg = dark ? 'bg-[#B9814E]' : 'bg-[#FBEBCF]';
+                else if (game === 'checkers') bg = dark ? 'bg-[#8A5A33]' : 'bg-[#FBEBCF]';
                 const lines = game === 'makruk' || game === 'makneeb' || game === 'othello';
                 return (
                   <div
                     key={i}
-                    className={`absolute ${bg} ${lines ? (game === 'othello' ? 'border border-black/40' : 'border border-[#5a3a1c]/60') : ''}`}
+                    className={`absolute ${bg} ${lines ? (game === 'othello' ? 'border border-[#0b4a2e]/70' : 'border border-[#5a3410]/70') : ''}`}
                     style={style(i)}
                   />
                 );
@@ -137,7 +144,7 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
         {/* เส้นกระดานแบบ points */}
         {mode === 'points' && (
           <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${W * 10} ${H * 10}`} preserveAspectRatio="none">
-            <g stroke="#3b2410" strokeWidth={game === 'go' ? 0.6 : 0.7} opacity={0.85}>
+            <g stroke="#4a2a0e" strokeWidth={game === 'go' ? 0.7 : 0.8} opacity={0.95}>
               {Array.from({ length: H }, (_, r) => (
                 <line key={'h' + r} x1={5} x2={W * 10 - 5} y1={r * 10 + 5} y2={r * 10 + 5} />
               ))}
@@ -174,11 +181,12 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
         )}
 
         {/* เลเยอร์ไฮไลต์และหมาก */}
-        <div className={`absolute ${mode === 'cells' ? 'inset-[2.5%]' : 'inset-0'}`}>
-          {lastFrom >= 0 && <div className="absolute bg-amber/30" style={style(lastFrom)} />}
-          {lastTo >= 0 && <div className={`absolute ${mode === 'points' ? 'rounded-full' : ''} bg-amber/35`} style={style(lastTo)} />}
+        <div className="lamp-sheen absolute inset-0 rounded-xl" />
+        <div className={`p3d absolute ${mode === 'cells' ? 'inset-[2.5%]' : 'inset-0'}`}>
+          {lastFrom >= 0 && <div className="absolute bg-[#FFE45C]/45" style={style(lastFrom)} />}
+          {lastTo >= 0 && <div className={`absolute ${mode === 'points' ? 'rounded-full' : ''} bg-[#FFE45C]/60 ring-2 ring-inset ring-[#FFD21F]`} style={style(lastTo)} />}
           {prefix.map((i, k) => (
-            <div key={'s' + k} className={`absolute ${mode === 'points' ? 'rounded-full' : ''} bg-emerald/40 ring-2 ring-inset ring-emerald`} style={style(i)} />
+            <div key={'s' + k} className={`absolute ${mode === 'points' ? 'rounded-full' : ''} bg-[#4ADE80]/45 ring-[3px] ring-inset ring-[#16A34A]`} style={style(i)} />
           ))}
           {check !== null && (
             <div className="absolute" style={style(check)}>
@@ -198,14 +206,18 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
             return (
               <motion.div
                 key={`${i}-${p.owner}-${p.kind}-${animate ? moveNo : 0}`}
-                className="pointer-events-none absolute flex items-center justify-center"
+                className="p3d pointer-events-none absolute flex items-center justify-center"
                 style={style(i)}
                 initial={animate ? { x: animDelta.x, y: animDelta.y, scale: 1.08 } : game === 'go' || game === 'othello' ? { scale: 0.6, opacity: 0 } : false}
                 animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
               >
-                <div style={{ width: `${pieceSize * 100}%`, height: `${pieceSize * 100}%` }}>
-                  <Piece game={game} kind={p.kind} owner={p.owner} />
+                {standing && tilt && <div className="ground-shadow absolute bottom-[4%] h-[30%] w-[70%]" />}
+                <div
+                  className={`${standing && tilt ? 'stand' : ''} ${i === selected && onMove ? 'lift' : ''}`}
+                  style={{ width: `${pieceSize * 100}%`, height: `${pieceSize * 100}%` }}
+                >
+                  <Piece game={game} kind={p.kind} owner={p.owner} lifted={i === selected && !!onMove} />
                 </div>
               </motion.div>
             );
@@ -218,9 +230,9 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
           {[...targets].map((i) => (
             <div key={'d' + i} className="pointer-events-none absolute flex items-center justify-center" style={style(i)}>
               {captureRing.has(i) || g.pieceAt(state, i) ? (
-                <div className="h-[90%] w-[90%] rounded-full ring-4 ring-coral/80" />
+                <div className="h-[92%] w-[92%] rounded-full ring-[5px] ring-[#FF3B47] shadow-[0_0_10px_rgba(255,59,71,.7)]" />
               ) : (
-                <div className="h-[30%] w-[30%] rounded-full bg-emerald/80 shadow-[0_0_10px_rgba(16,185,129,.8)]" />
+                <div className="h-[36%] w-[36%] rounded-full bg-[#22C55E] ring-[3px] ring-white/90 shadow-[0_2px_6px_rgba(0,60,20,.45)]" />
               )}
             </div>
           ))}
@@ -228,7 +240,7 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
           {!prefix.length && onMove && paths.length > 0 && paths.every((x) => x.p.length === 1) && game === 'othello' &&
             paths.map((x) => (
               <div key={'o' + x.p[0]} className="pointer-events-none absolute flex items-center justify-center" style={style(x.p[0])}>
-                <div className="h-[26%] w-[26%] rounded-full bg-black/35 ring-1 ring-white/30" />
+                <div className="h-[30%] w-[30%] rounded-full bg-white/70 ring-2 ring-[#0d5c3a]/60" />
               </div>
             ))}
           {/* ปุ่มคลิก */}
@@ -246,12 +258,12 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
         {coords && mode === 'cells' && (
           <>
             {Array.from({ length: W }, (_, c) => (
-              <span key={'fx' + c} className="absolute bottom-0 font-mono text-[9px] text-black/60" style={{ left: `${2.5 + (c + 0.5) * 0.95 * cellW}%` }}>
+              <span key={'fx' + c} className="absolute bottom-0 font-mono text-[10px] font-bold text-[#5a3410]/80" style={{ left: `${2.5 + (c + 0.5) * 0.95 * cellW}%` }}>
                 {files[flipped ? W - 1 - c : c]}
               </span>
             ))}
             {Array.from({ length: H }, (_, r) => (
-              <span key={'fy' + r} className="absolute left-0.5 font-mono text-[9px] text-black/60" style={{ top: `${2.5 + (r + 0.35) * 0.95 * cellH}%` }}>
+              <span key={'fy' + r} className="absolute left-0.5 font-mono text-[10px] font-bold text-[#5a3410]/80" style={{ top: `${2.5 + (r + 0.35) * 0.95 * cellH}%` }}>
                 {flipped ? r + 1 : H - r}
               </span>
             ))}
@@ -278,6 +290,23 @@ export function Board({ game, state, flipped = false, moves, onMove, lastMove, m
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+      {!compact && (
+        <div className="relative z-10 flex justify-end pt-6">
+        <button
+          type="button"
+          className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-300 shadow-sm ring-1 ring-slate-900/10 hover:bg-raised"
+          onClick={() => {
+            setView3d(!view3d);
+            setLS('bh.view3d', !view3d);
+          }}
+          aria-label={view3d ? 'เปลี่ยนเป็นมุมมองจากด้านบน' : 'เปลี่ยนเป็นมุมมอง 3 มิติ'}
+        >
+          {view3d ? <Square className="h-3 w-3" /> : <Box className="h-3 w-3" />}
+          {view3d ? 'มุมบน' : '3 มิติ'}
+        </button>
+        </div>
+      )}
     </div>
   );
 }

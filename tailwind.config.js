@@ -4,13 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: '#0F172A',
-        surface: '#1E293B',
-        raised: '#273449',
-        line: '#334155',
-        amber: { DEFAULT: '#F59E0B' },
-        emerald: { DEFAULT: '#10B981' },
-        coral: '#EF4444',
+        // ธีมขาว: พื้นขาวนวล แผงขาว ตัวหนังสือเข้ม อ่านง่ายบนมือถือ
+        ink: '#F3F6FB',
+        surface: '#FFFFFF',
+        raised: '#F1F5FA',
+        line: '#E2E8F0',
+        slate: { 100: '#0F172A', 200: '#1E293B', 300: '#334155', 400: '#56657C', 500: '#7A879A' },
+        amber: { DEFAULT: '#FFB020' },
+        emerald: { DEFAULT: '#1FC77A' },
+        coral: '#E5484D',
       },
       fontFamily: {
         sans: ['"IBM Plex Sans Thai"', 'Prompt', 'system-ui', 'sans-serif'],
@@ -18,7 +20,7 @@ export default {
       },
       boxShadow: {
         piece: '0 3px 0 rgba(0,0,0,.35), 0 6px 10px rgba(0,0,0,.35)',
-        board: '0 20px 50px -12px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.06)',
+        board: '0 16px 40px -14px rgba(15,23,42,.35)',
       },
     },
   },

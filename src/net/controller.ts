@@ -55,6 +55,10 @@ export class RoomController {
   /** เวลาของ host - เวลาเครื่องนี้ (มิลลิวินาที) */
   offset = 0;
   peerOnline: Record<string, boolean> = {};
+  /** เวลาที่อีกฝ่ายหลุด (ใช้ผ่อนผันเวลาเดิน) */
+  peerOfflineAt: Record<string, number> = {};
+  /** เวลาที่เครื่องนี้ต่อสำเร็จล่าสุด */
+  onlineSince = 0;
   broker = 0;
   private client: MqttClient | null = null;
   private pending = new Map<string, Action & { id: string }>();
@@ -183,6 +187,7 @@ export class RoomController {
       }, 7000);
       client.on('connect', () => {
         this.conn = 'online';
+        this.onlineSince = Date.now();
         client.subscribe([this.topic('doc'), this.topic('in'), this.topic('p/+')], { qos: 1 });
         client.publish(this.topic(`p/${this.me.uid}`), '1', { retain: true, qos: 1 });
         if (this.isHost && this.doc) this.publishDoc();
@@ -221,7 +226,9 @@ export class RoomController {
   private onMessage(topic: string, text: string, asGuest: boolean) {
     if (topic.startsWith(this.topic('p/'))) {
       const uid = topic.slice(this.topic('p/').length);
-      this.peerOnline = { ...this.peerOnline, [uid]: text === '1' };
+      const on = text === '1';
+      if (!on && this.peerOnline[uid] !== false) this.peerOfflineAt = { ...this.peerOfflineAt, [uid]: Date.now() };
+      this.peerOnline = { ...this.peerOnline, [uid]: on };
       this.emit();
       return;
     }

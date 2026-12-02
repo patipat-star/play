@@ -4,7 +4,7 @@ import { RoomController, pickAutoRoom, scanLobby } from '../net/controller';
 import { newRoomCode, type RoomConfig } from '../net/room';
 import { go as nav } from '../lib/router';
 import { getLS, getProfile } from '../lib/store';
-import { registerController } from './useRoom';
+import { currentRoom, registerController } from './useRoom';
 
 const SKIP = 'bh.skip';
 export function skipRoom(code: string) {
@@ -44,6 +44,11 @@ export function AutoMatch() {
     if (started.current) return;
     started.current = true;
     const me = getProfile();
+    const cur = currentRoom();
+    if (cur && !skipped().has(cur.code)) {
+      nav(`room/${cur.code}?b=${cur.broker}&auto=1`);
+      return;
+    }
     (async () => {
       try {
         const { broker, rooms } = await scanLobby(1500);
@@ -87,7 +92,7 @@ export function AutoMatch() {
           {msg}
         </div>
       ) : (
-        <div className="max-w-sm rounded-xl bg-coral/15 p-3 text-sm text-coral ring-1 ring-coral/30">
+        <div className="max-w-sm rounded-xl bg-coral/15 p-3 text-sm text-red-600 ring-1 ring-coral/30">
           เชื่อมต่อเซิร์ฟเวอร์ออนไลน์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ หรือเล่นกับบอทไปก่อนได้
           <button className="btn-amber mt-3 w-full" onClick={() => location.reload()}>ลองใหม่</button>
         </div>

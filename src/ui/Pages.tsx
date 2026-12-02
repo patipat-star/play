@@ -9,7 +9,7 @@ import { Board } from './Board';
 import { GameView, Sheet } from './GameView';
 import { clearSkips, skipRoom, skipped } from './AutoMatch';
 import { RoomFull, RoomLobby } from './RoomLobby';
-import { dropController, getController, registerController, useController } from './useRoom';
+import { dropController, getController, registerController, rememberRoom, useController } from './useRoom';
 
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>;
@@ -48,6 +48,11 @@ export function RoomPage({ code, broker, auto }: { code: string; broker?: number
   useEffect(() => {
     if (seated && view?.status !== 'waiting') clearSkips();
   }, [seated, view?.status]);
+  // จำห้องนี้ไว้: ปิดแท็บ/เน็ตหลุดแล้วเปิดลิงก์หลักอีกครั้ง จะกลับมาเกมเดิม
+  const logLen = c.doc?.log.length ?? 0;
+  useEffect(() => {
+    if (seated) rememberRoom(code, c.broker);
+  }, [seated, code, c.broker, logLen]);
   // กันสองคนเปิดลิงก์พร้อมกันแล้วต่างคนต่างสร้างห้อง: ห้องที่ใหม่กว่ายอมย้ายไปห้องที่เก่ากว่า
   const yieldable = !!view && c.isHost && !!view.config.auto && view.status === 'waiting' && view.seats.filter(Boolean).length === 1;
   useEffect(() => {
@@ -132,7 +137,7 @@ export function HistoryPage() {
       <div className="space-y-2">
         {list.map((m) => {
           const res = m.result.winner === null ? 'เสมอ' : m.mySeat === null ? `${m.players[m.result.winner].name} ชนะ` : m.result.winner === m.mySeat ? 'ชนะ' : 'แพ้';
-          const color = res === 'ชนะ' ? 'text-emerald' : res === 'แพ้' ? 'text-coral' : 'text-amber';
+          const color = res === 'ชนะ' ? 'text-emerald-700' : res === 'แพ้' ? 'text-red-600' : 'text-amber-700';
           return (
             <button key={m.id} className="card flex w-full items-center gap-3 p-3 text-left hover:ring-amber/40" onClick={() => nav(`replay/${encodeURIComponent(m.id)}`)}>
               <span className="text-2xl">{m.players[0].avatar}</span>
@@ -190,7 +195,7 @@ export function ReplayPage({ id }: { id: string }) {
       <AnimatePresence>
         {text && (
           <Sheet key="rec" title="บันทึกเกม" onClose={() => setText(null)}>
-            <textarea readOnly value={text} className="h-56 w-full rounded-lg bg-black/40 p-2 font-mono text-xs" />
+            <textarea readOnly value={text} className="h-56 w-full rounded-lg bg-slate-900/[0.05] p-2 font-mono text-xs" />
             <button className="btn-amber mt-2 w-full" onClick={() => navigator.clipboard?.writeText(text)}>คัดลอก</button>
           </Sheet>
         )}

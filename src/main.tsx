@@ -10,7 +10,7 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // Service Worker สำหรับ PWA (ติดตั้งลงหน้าจอโฮม + เปิดได้แม้เน็ตไม่ดี)
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !import.meta.env.VITE_PREVIEW) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });

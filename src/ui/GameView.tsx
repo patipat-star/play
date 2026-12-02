@@ -111,21 +111,21 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
     const active = view.status === 'playing' && turn === seat;
     const secs = active && left !== null ? Math.ceil(left / 1000) : null;
     return (
-      <div className={`flex items-center gap-3 rounded-xl px-3 py-2 transition ${active ? 'bg-amber/15 ring-1 ring-amber/60' : 'bg-white/5'}`}>
+      <div className={`flex items-center gap-3 rounded-xl px-3 py-2 transition ${active ? 'bg-amber/15 ring-1 ring-amber/60' : 'bg-slate-900/[0.04]'}`}>
         <div className="relative text-2xl leading-none">
           {p?.avatar ?? '⌛'}
-          {offline(p) && <span className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full bg-coral ring-2 ring-surface" title="ออฟไลน์" />}
+          {offline(p) && <span className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full bg-coral ring-2 ring-white" title="ออฟไลน์" />}
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">
-            {p?.name ?? 'รอผู้เล่น…'} {mySeat === seat && !hotseat && <span className="text-xs font-normal text-amber">(คุณ)</span>}
+            {p?.name ?? 'รอผู้เล่น…'} {mySeat === seat && !hotseat && <span className="text-xs font-normal text-amber-700">(คุณ)</span>}
           </div>
           <div className="text-xs text-slate-400">
             {meta.sides[seat]}
-            {offline(p) && <span className="text-coral"> • หลุดการเชื่อมต่อ</span>}
+            {offline(p) && <span className="text-red-600"> • หลุดการเชื่อมต่อ</span>}
           </div>
         </div>
-        <div className={`rounded-lg px-2 py-1 font-mono text-sm tabular-nums ${secs !== null && secs <= 10 ? 'bg-coral text-white' : active ? 'bg-amber text-slate-900' : 'bg-black/30 text-slate-400'}`}>
+        <div className={`rounded-lg px-2 py-1 font-mono text-sm tabular-nums ${secs !== null && secs <= 10 ? 'bg-coral text-white' : active ? 'bg-amber text-slate-900' : 'bg-slate-900/[0.05] text-slate-400'}`}>
           {view.config.moveTime ? (secs !== null ? fmt(secs) : fmt(view.config.moveTime)) : active ? 'ตาเดิน' : '∞'}
         </div>
       </div>
@@ -138,6 +138,8 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
       const w = view.result.winner;
       return `${w === null ? 'เสมอ' : `${view.seats[w]?.name} ชนะ`} — ${view.result.reason ?? ''}`;
     }
+    const oppP = mySeat !== null ? view.seats[opp(mySeat)] : null;
+    if (oppP && offline(oppP)) return `${oppP.name} หลุดการเชื่อมต่อ กำลังรอกลับมาเล่นต่อ (เก็บที่นั่งไว้ให้)`;
     if (hotseat) return `ตาของ${meta.sides[turn]}`;
     return myTurn ? 'ตาของคุณ' : `รอ ${view.seats[turn]?.name ?? ''} เดิน…`;
   })();
@@ -148,7 +150,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
     <div className="card flex min-h-0 flex-col p-3">
       <div className="mb-2 flex items-center justify-between text-sm font-semibold">
         <span>ประวัติการเดิน</span>
-        <button className="text-xs text-amber hover:underline" onClick={exportRecord}>
+        <button className="text-xs text-amber-700 hover:underline" onClick={exportRecord}>
           <Download className="mr-1 inline h-3 w-3" />บันทึกเกม
         </button>
       </div>
@@ -158,9 +160,9 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
             i % 2 === 0 ? (
               <div key={i} className="contents">
                 <span className="text-slate-500">{i / 2 + 1}.</span>
-                <button className={`truncate rounded px-1 text-left hover:bg-white/10 ${shownIdx === i + 1 ? 'bg-amber/30' : ''}`} onClick={() => setReplayAt(i + 1 === view.states.length - 1 ? null : i + 1)}>{n}</button>
+                <button className={`truncate rounded px-1 text-left hover:bg-slate-900/[0.07] ${shownIdx === i + 1 ? 'bg-amber/30' : ''}`} onClick={() => setReplayAt(i + 1 === view.states.length - 1 ? null : i + 1)}>{n}</button>
                 {notation[i + 1] ? (
-                  <button className={`truncate rounded px-1 text-left hover:bg-white/10 ${shownIdx === i + 2 ? 'bg-amber/30' : ''}`} onClick={() => setReplayAt(i + 2 === view.states.length - 1 ? null : i + 2)}>{notation[i + 1]}</button>
+                  <button className={`truncate rounded px-1 text-left hover:bg-slate-900/[0.07] ${shownIdx === i + 2 ? 'bg-amber/30' : ''}`} onClick={() => setReplayAt(i + 2 === view.states.length - 1 ? null : i + 2)}>{notation[i + 1]}</button>
                 ) : <span />}
               </div>
             ) : null,
@@ -201,7 +203,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
           </div>
         </div>
         {!local && (
-          <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs ${c.conn === 'online' ? 'bg-emerald/15 text-emerald' : 'bg-coral/15 text-coral'}`}>
+          <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs ${c.conn === 'online' ? 'bg-emerald/15 text-emerald-700' : 'bg-coral/15 text-red-600'}`}>
             {c.conn === 'online' ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
             {c.conn === 'online' ? 'ออนไลน์' : 'กำลังเชื่อมต่อใหม่…'}
           </span>
@@ -222,7 +224,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
             <div className="mb-1 flex items-center gap-2 font-semibold text-slate-100"><Settings2 className="h-4 w-4" />การตั้งค่า</div>
             <div>เวลาต่อตา: {view.config.moveTime ? fmt(view.config.moveTime) : 'ไม่จำกัด'}</div>
             <div>ขอเดินย้อน: {local ? 'ได้ทันที (ฝึกซ้อม)' : view.config.allowUndo ? 'อนุญาต' : 'ไม่อนุญาต'}</div>
-            {info && <div className="text-amber">{info}</div>}
+            {info && <div className="text-amber-700">{info}</div>}
           </div>
           {Actions()}
         </aside>
@@ -230,10 +232,13 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
         {/* กลาง: กระดาน */}
         <main className="flex flex-col gap-2">
           <div className="px-2 lg:hidden">{PlayerBar({ seat: top })}</div>
-          <div className={`rounded-lg px-3 py-1.5 text-center text-sm font-medium ${view.status === 'over' ? 'bg-amber/20 text-amber' : myTurn ? 'bg-emerald/15 text-emerald' : 'text-slate-300'}`}>
+          <div className={`rounded-lg px-3 py-1.5 text-center text-sm font-medium ${view.status === 'over' ? 'bg-amber font-bold text-slate-900' : myTurn ? 'bg-emerald font-bold text-[#06301b]' : 'bg-slate-900/[0.07] text-white'}`}>
             {replayAt !== null ? `กำลังดูย้อนหลัง ตาที่ ${replayAt}/${view.moves.length} — แตะ ⏭ เพื่อกลับ` : statusText}
           </div>
-          <div className="mx-auto w-full max-w-[min(100vw,calc(100dvh-230px),760px)] lg:max-w-[min(100%,calc(100dvh-140px))]">
+          <div
+            className="mx-auto w-full max-w-[min(100vw,calc((100dvh-250px)*var(--ar)),760px)] lg:max-w-[min(100%,calc((100dvh-170px)*var(--ar)))]"
+            style={{ '--ar': (() => { const l = g.layout(view.state); return l.width / l.height; })() } as React.CSSProperties}
+          >
             <Board
               game={view.config.game}
               state={shownState}
@@ -245,7 +250,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
               territory={goTerritory}
             />
           </div>
-          {info && <div className="text-center text-xs text-amber lg:hidden">{info}</div>}
+          {info && <div className="text-center text-xs text-amber-700 lg:hidden">{info}</div>}
           <div className="px-2 lg:hidden">{PlayerBar({ seat: bottom })}</div>
           {passMove && (
             <button className="btn-amber mx-auto" onClick={() => onMove(passMove)}>
@@ -264,7 +269,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
       </div>
 
       {/* แถบปุ่มล่าง (มือถือ) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-900/10 bg-ink/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-lg justify-around">
           <BarBtn icon={<RotateCcw className="h-5 w-5" />} label={local ? 'ย้อน' : 'ขอย้อน'} disabled={!canUndo || view.status === 'over' && !local} onClick={undo} />
           <BarBtn icon={<Handshake className="h-5 w-5" />} label="ขอเสมอ" disabled={view.status !== 'playing' || (local && !vsBot && false)} onClick={() => setConfirm('draw')} />
@@ -301,7 +306,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
         )}
         {record && (
           <Sheet onClose={() => setRecord(null)} title="บันทึกเกม (คัดลอกได้)">
-            <textarea readOnly className="h-56 w-full rounded-lg bg-black/40 p-2 font-mono text-xs" value={record} />
+            <textarea readOnly className="h-56 w-full rounded-lg bg-slate-900/[0.05] p-2 font-mono text-xs" value={record} />
             <button className="btn-amber mt-2 w-full" onClick={() => navigator.clipboard?.writeText(record)}>คัดลอก</button>
           </Sheet>
         )}
@@ -323,7 +328,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
       <div className="card grid grid-cols-2 gap-2 p-3">
         <button className="btn-ghost text-sm" disabled={!canUndo || (view.status === 'over' && !local)} onClick={undo}><RotateCcw className="h-4 w-4" />{local ? 'ย้อน' : 'ขอย้อน'}</button>
         <button className="btn-ghost text-sm" disabled={view.status !== 'playing'} onClick={() => setConfirm('draw')}><Handshake className="h-4 w-4" />ขอเสมอ</button>
-        <button className="btn-ghost col-span-2 text-sm text-coral" disabled={view.status !== 'playing'} onClick={() => setConfirm('resign')}><Flag className="h-4 w-4" />ยอมแพ้</button>
+        <button className="btn-ghost col-span-2 text-sm text-red-600" disabled={view.status !== 'playing'} onClick={() => setConfirm('resign')}><Flag className="h-4 w-4" />ยอมแพ้</button>
       </div>
     );
   }
@@ -345,7 +350,7 @@ export function GameView({ c, view }: { c: RoomController; view: RoomView }) {
       if (view.pendingDraw === mySeat) items.push(<div key="d" className="text-center text-sm text-slate-400">ส่งคำขอเสมอแล้ว รอคู่แข่งตอบ…</div>);
       else if (mySeat !== null) items.push(<div key="d">{ask(`${view.seats[view.pendingDraw]?.name} ขอเสมอ`, () => send({ t: 'draw-ok', uid: c.me.uid }), () => send({ t: 'draw-no', uid: c.me.uid }))}</div>);
     }
-    if (view.notice && now - view.notice.at - c.offset < 6000) items.push(<div key="n" className="text-center text-sm text-coral">{view.notice.text}</div>);
+    if (view.notice && now - view.notice.at - c.offset < 6000) items.push(<div key="n" className="text-center text-sm text-red-600">{view.notice.text}</div>);
     return <>{items}</>;
   }
 
@@ -386,7 +391,7 @@ export function ChatBox({ view, me, onSend, disabled }: { view: RoomView; me: st
       <div ref={box} className="no-scrollbar mb-2 max-h-56 min-h-[6rem] flex-1 space-y-1 overflow-y-auto text-sm">
         {view.chat.map((m, i) => (
           <div key={i} className={`flex ${m.uid === me ? 'justify-end' : ''}`}>
-            <span className={`max-w-[85%] break-words rounded-xl px-2.5 py-1 ${m.uid === me ? 'bg-amber/25' : 'bg-white/10'}`}>
+            <span className={`max-w-[85%] break-words rounded-xl px-2.5 py-1 ${m.uid === me ? 'bg-amber/25' : 'bg-slate-900/[0.07]'}`}>
               {m.uid !== me && <b className="mr-1 text-xs text-slate-400">{m.name}</b>}
               {m.text}
             </span>
@@ -396,7 +401,7 @@ export function ChatBox({ view, me, onSend, disabled }: { view: RoomView; me: st
       </div>
       <div className="mb-2 flex flex-wrap gap-1">
         {EMOTES.map((e) => (
-          <button key={e} className="rounded-full bg-white/10 px-2 py-1 text-xs hover:bg-white/20" onClick={() => onSend(e)}>{e}</button>
+          <button key={e} className="rounded-full bg-slate-900/[0.07] px-2 py-1 text-xs hover:bg-slate-900/[0.11]" onClick={() => onSend(e)}>{e}</button>
         ))}
       </div>
       <form
@@ -408,7 +413,7 @@ export function ChatBox({ view, me, onSend, disabled }: { view: RoomView; me: st
           setText('');
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={140} placeholder="พิมพ์ข้อความ…" className="min-w-0 flex-1 rounded-xl bg-black/30 px-3 py-2 text-base ring-1 ring-white/10 focus:outline-none focus:ring-amber sm:text-sm" />
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={140} placeholder="พิมพ์ข้อความ…" className="min-w-0 flex-1 rounded-xl bg-slate-900/[0.05] px-3 py-2 text-base ring-1 ring-slate-900/10 focus:outline-none focus:ring-amber sm:text-sm" />
         <button className="btn-amber px-3" aria-label="ส่ง"><Send className="h-4 w-4" /></button>
       </form>
     </div>
@@ -417,7 +422,7 @@ export function ChatBox({ view, me, onSend, disabled }: { view: RoomView; me: st
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div
         className="card max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-b-none p-4 sm:rounded-2xl"
         initial={{ y: 60 }}
@@ -427,7 +432,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10" onClick={onClose} aria-label="ปิด">✕</button>
+          <button className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-900/[0.07]" onClick={onClose} aria-label="ปิด">✕</button>
         </div>
         {children}
       </motion.div>
@@ -437,7 +442,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 function BarBtn({ icon, label, onClick, disabled, badge }: { icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; badge?: number }) {
   return (
-    <button className="relative flex min-w-[64px] flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-xs text-slate-300 active:bg-white/10 disabled:opacity-35" disabled={disabled} onClick={onClick}>
+    <button className="relative flex min-w-[64px] flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-xs text-slate-300 active:bg-slate-900/[0.07] disabled:opacity-35" disabled={disabled} onClick={onClick}>
       {icon}
       {label}
       {!!badge && <span className="absolute right-2 top-0 rounded-full bg-amber px-1 text-[10px] font-bold text-slate-900">{badge}</span>}

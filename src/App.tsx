@@ -13,6 +13,7 @@ export default function App() {
   else if (p0 === 'history') page = <HistoryPage />;
   else if (p0 === 'replay' && p1) page = <ReplayPage id={decodeURIComponent(p1)} />;
   else if (p0 === 'menu') page = <Lobby />;
-  else page = <AutoMatch />;
+  // หน้าตัวอย่างดีไซน์ (Artifact) ต่อเซิร์ฟเวอร์ออนไลน์ไม่ได้ จึงเปิดที่เมนูเกม
+  else page = import.meta.env.VITE_PREVIEW ? <Lobby /> : <AutoMatch />;
   return <Fade k={key}>{page}</Fade>;
 }
